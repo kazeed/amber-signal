@@ -124,6 +124,14 @@ For each completed task, report:
 - If an Issue cannot be completed, document the blocker and leave it open.
 - Only report GitHub actions as completed after verifying they succeeded.
 
+### GitHub operations
+
+- Use the authenticated GitHub CLI (`gh`) for issue comments, pull requests and other GitHub operations.
+- Use Git for local branches, commits and pushes.
+- Do not use the GitHub MCP connector for write operations.
+- Never bypass repository branch protections or merge without explicit owner approval.
+- If a Git or GitHub operation fails, report the exact error rather than creating temporary clones or workarounds.
+
 ## Priority
 
 Correctness, traceability, maintainability and reproducibility take precedence over rapid implementation.
