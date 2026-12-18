@@ -113,6 +113,17 @@ For each completed task, report:
 - Prefer small, incremental, verifiable progress.
 - Stop at explicit approval gates before major architectural decisions.
 
+### GitHub Issue lifecycle
+
+- When starting a task, post a comment on its GitHub Issue stating that work has begun, the working branch and the planned approach.
+- Post a progress comment when significant findings, blockers or changes of direction arise. Avoid unnecessary updates.
+- When implementation is ready for review, post a completion summary on the Issue including the PR link, deliverables, verification results and remaining risks.
+- Include `Closes #<issue-number>` in the PR description so GitHub automatically closes the Issue when the PR merges into the default branch.
+- Never close an Issue merely because implementation or research is finished.
+- Never merge a PR without explicit approval from the repository owner.
+- If an Issue cannot be completed, document the blocker and leave it open.
+- Only report GitHub actions as completed after verifying they succeeded.
+
 ## Priority
 
 Correctness, traceability, maintainability and reproducibility take precedence over rapid implementation.
