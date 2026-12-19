@@ -94,6 +94,46 @@ def voltage(node):
     return f"v(xnv.{node})" if node in INTERNAL else f"v({node})"
 
 
+def deck_start(config, external, gain, revision, solver_name, generator, *, omit=()):
+    solver = config["solver_cases"][solver_name]
+    bench = config["bench"]
+    return [
+        "BA283/AV NV exploratory fixture",
+        ".include ../model.lib",
+        ".include ../nv.cir",
+        *(line for line in bench_lines(config, external, gain, revision)
+          if line.split()[0] not in omit),
+        generator,
+        f".temp {bench['temperature_c']}",
+        f".options tnom={bench['nominal_temperature_c']} method=trap maxord=2 gmin=1e-12 itl1=100 itl4=50",
+        ".options " + " ".join(f"{key}={solver[key]}" for key in ("reltol", "vntol", "abstol")),
+        ".control",
+        "set wr_singlescale",
+        "set wr_vecnames",
+        "set numdgt=16",
+    ]
+
+
+def ac_command(ac):
+    return f"ac dec {ac['points_per_decade']} {ac['start_hz']} {ac['stop_hz']}"
+
+
+def complex_columns(names):
+    return [f"{name}_{part}" for name in names for part in ("real", "imag")]
+
+
+def complex_export(path, expressions):
+    lines = []
+    for name, expr in expressions.items():
+        lines += [f"let vec_{name} = {expr}", f"let {name}_real = real(vec_{name})",
+                  f"let {name}_imag = imag(vec_{name})"]
+    return [*lines, f"wrdata {path} " + " ".join(complex_columns(expressions))]
+
+
+def finish_deck(lines):
+    return "\n".join([*lines, "quit", ".endc", ".end", ""])
+
+
 def deck(config, external, case):
     gain, revision, solver_name, stimulus = case
     solver = config["solver_cases"][solver_name]
@@ -111,20 +151,7 @@ def deck(config, external, case):
                      f"{burst['ramp_down_start_s']}, {high}, {burst['ramp_down_end_s']}, {amplitude}, "
                      f"{duration}, {amplitude})")
     dc_currents = {f"{q}_{t}_a": f"@q.xnv.{q}[i{t}]" for q in Q for t in TERMINALS}
-    lines = [
-        "BA283/AV NV exploratory fixture",
-        ".include ../model.lib",
-        ".include ../nv.cir",
-        *bench_lines(config, external, gain, revision),
-        generator,
-        f".temp {bench['temperature_c']}",
-        f".options tnom={bench['nominal_temperature_c']} method=trap maxord=2 gmin=1e-12 itl1=100 itl4=50",
-        ".options " + " ".join(f"{key}={solver[key]}" for key in ("reltol", "vntol", "abstol")),
-        ".control",
-        "set wr_singlescale",
-        "set wr_vecnames",
-        "set numdgt=16",
-    ]
+    lines = deck_start(config, external, gain, revision, solver_name, generator)
     voltages = {f"{node}_v": voltage(node) for node in NODES}
     if stimulus in ("sine", "ac"):
         values = voltages | {"supply_a": "-i(vrail)", "generator_a": "-i(vgen)"} | dc_currents
@@ -136,7 +163,7 @@ def deck(config, external, case):
             "rusage everything",
             *(f"let {name} = {expr}" for name, expr in values.items()),
             "wrdata dc.dat " + " ".join(values),
-            f"ac dec {ac['points_per_decade']} {ac['start_hz']} {ac['stop_hz']}",
+            ac_command(ac),
             "echo AC_STATS",
             "rusage everything",
         ]
@@ -147,14 +174,7 @@ def deck(config, external, case):
             "u_in_a": (f"(v(g)-v(u))/{bench['source_ohm']}"
                        f"+(v(s)-v(u))/{config['external_feedback_ohm']}"),
         }
-        columns = []
-        for name, expr in expressions.items():
-            lines.append(f"let vec_{name} = {expr}")
-            for part in ("real", "imag"):
-                column = f"{name}_{part}"
-                lines.append(f"let {column} = {part}(vec_{name})")
-                columns.append(column)
-        lines.append("wrdata ac.dat " + " ".join(columns))
+        lines.extend(complex_export("ac.dat", expressions))
     if stimulus != "ac":
         lines += [
             f"tran {sine['export_step_s']} {duration} 0 {solver['max_step_s']}",
@@ -164,7 +184,7 @@ def deck(config, external, case):
             *(f"let {name} = {expr}" for name, expr in voltages.items()),
             "wrdata transient.dat " + " ".join(voltages),
         ]
-    return "\n".join([*lines, "quit", ".endc", ".end", ""])
+    return finish_deck(lines)
 
 
 def read_table(path, columns, grid=None):
@@ -246,14 +266,15 @@ def transfer(value):
             "db": 20 * math.log10(abs(value)), "deg": math.degrees(cmath.phase(value))}
 
 
-def ac_summary(directory, config, gain, revision):
-    ac = config["ac"]
+def ac_grid(ac):
     start, stop, density = (ac[key] for key in ("start_hz", "stop_hz", "points_per_decade"))
     count = round(density * math.log10(stop / start)) + 1
-    frequencies = [start * 10 ** (i / density) for i in range(count)]
-    columns = [f"{name}_{part}" for name in ("p_g", "p_u", "t_e4", "u_in_a")
-               for part in ("real", "imag")]
-    rows = read_table(directory / "ac.dat", columns, ("frequency", frequencies))
+    return ("frequency", [start * 10 ** (i / density) for i in range(count)])
+
+
+def ac_summary(directory, config, gain, revision):
+    columns = complex_columns(("p_g", "p_u", "t_e4", "u_in_a"))
+    rows = read_table(directory / "ac.dat", columns, ac_grid(config["ac"]))
     shunt = config["gain_cases"][gain]
     resistance = 1 / (1 / 1800 + (0 if shunt is None else 1 / shunt))
     cap = spice_number(config["capacitor_cases"][revision].get("cap17", "400u"))
@@ -379,10 +400,9 @@ def solver_stats(log):
     return records
 
 
-def simulate(output, command, config, board, external, case, env):
-    directory = output / "-".join(case)
+def execute_deck(directory, netlist, command, env):
     directory.mkdir()
-    (directory / "run.cir").write_text(deck(config, external, case), encoding="ascii")
+    (directory / "run.cir").write_text(netlist, encoding="ascii")
     started = time.monotonic()
     with (directory / "process.log").open("w") as stream:
         result = subprocess.run(command, cwd=directory, env=env, stdin=subprocess.DEVNULL,
@@ -392,8 +412,13 @@ def simulate(output, command, config, board, external, case, env):
             r"error:|warning:|singular matrix|failed|timestep too small|aborted|no convergence",
             log + (directory / "process.log").read_text(), re.IGNORECASE):
         raise ValueError(f"{directory}: ngspice exit {result.returncode} or failure diagnostic; see logs")
+    return {"wall_s": time.monotonic() - started, "solver": solver_stats(log)}
+
+
+def simulate(output, command, config, board, external, case, env):
+    directory = output / "-".join(case)
+    summary = execute_deck(directory, deck(config, external, case), command, env)
     gain, revision, _, stimulus = case
-    summary = {"wall_s": time.monotonic() - started, "solver": solver_stats(log)}
     ac_rows = None
     if stimulus in ("ac", "sine"):
         columns = [f"{node}_v" for node in NODES] + ["supply_a", "generator_a"] + [
@@ -461,6 +486,25 @@ def compare_exports(output, previous):
                                                "max_absolute_difference": worst})
 
 
+def prepare_run(output, model_path, config):
+    if output.is_relative_to(SOURCE.parents[2]):
+        raise ValueError("--out must be outside the repository")
+    model = model_card(model_path, config["model_normalized_sha256"])
+    executable = shutil.which("ngspice")
+    if executable is None:
+        raise ValueError("ngspice executable not found on PATH")
+    env = os.environ | {"LC_ALL": "C", "SPICE_SCRIPTS": str(output), "OMP_NUM_THREADS": "1"}
+    version = subprocess.check_output([executable, "--version"], env=env, text=True)
+    output.mkdir()
+    (output / "model.lib").write_text(model, encoding="ascii")
+    shutil.copyfile(SOURCE / "nv.cir", output / "nv.cir")
+    shutil.copyfile(SOURCE / "traceability.csv", output / "traceability.csv")
+    command = [executable, "-n", "-b", "-o", "ngspice.log", "run.cir"]
+    write_json(output / "manifest.json", {"command": command, "version": version,
+                                          "fixture": config})
+    return command, env
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--model", required=True, type=Path, help="locally staged pinned .model card")
@@ -469,24 +513,9 @@ def main():
     args = parser.parse_args()
     output = args.out.resolve()
     try:
-        if output.is_relative_to(SOURCE.parents[2]):
-            raise ValueError("--out must be outside the repository")
         config = json.loads((SOURCE / "fixture.json").read_text())
         board, external = audit_board()
-        model = model_card(args.model, config["model_normalized_sha256"])
-        executable = shutil.which("ngspice")
-        if executable is None:
-            raise ValueError("ngspice executable not found on PATH")
-        # Use the caller-provisioned tool, but avoid user and site init files.
-        env = os.environ | {"LC_ALL": "C", "SPICE_SCRIPTS": str(output), "OMP_NUM_THREADS": "1"}
-        version = subprocess.check_output([executable, "--version"], env=env, text=True)
-        output.mkdir()
-        (output / "model.lib").write_text(model, encoding="ascii")
-        shutil.copyfile(SOURCE / "nv.cir", output / "nv.cir")
-        shutil.copyfile(SOURCE / "traceability.csv", output / "traceability.csv")
-        command = [executable, "-n", "-b", "-o", "ngspice.log", "run.cir"]
-        write_json(output / "manifest.json", {"command": command, "version": version,
-                                              "fixture": config})
+        command, env = prepare_run(output, args.model, config)
         cases = [(gain, "through-d", solver, "sine")
                  for gain in config["gain_cases"] for solver in config["solver_cases"]]
         cases += [(gain, "through-d", "refined", "half") for gain in config["gain_cases"]]
