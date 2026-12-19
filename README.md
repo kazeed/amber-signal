@@ -31,8 +31,7 @@ The DSP core builds and tests independently of plugin frameworks and SDKs. Adapt
 
 | Status | Work |
 | --- | --- |
-| Completed | Historical source inventory and signal-path analysis, component and circuit-mathematics documentation, approved preliminary V1 scope and acceptance framework, portable C++20 build, CTest foundation, and dependency and licensing policy. |
-| In progress | GitHub Actions CI for AS-08, under review. |
+| Completed | Historical source inventory and signal-path analysis, component and circuit-mathematics documentation, approved preliminary V1 scope and acceptance framework, portable C++20 build, CTest foundation, dependency and licensing policy, and GitHub Actions CI (AS-08). |
 | Planned | Isolated NV ngspice reference simulation, numerical solver evaluation, real-time DSP implementation, Windows VST3 integration and Cubase verification, then CLAP integration. |
 
 The current library contains a sample-rate validation helper that accepts finite, strictly positive values in hertz. CTest exercises normal and invalid inputs. Amplifier processing and plugin adapters are planned.
