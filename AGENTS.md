@@ -49,6 +49,7 @@ Our objective is engineering fidelity to documented electrical behaviour, not me
 ## Circuit modelling and scientific integrity
 
 - Use `doc/diagrams/` as the primary historical reference source.
+- Consult [`doc/CIRCUIT-MODEL.md`](doc/CIRCUIT-MODEL.md) before circuit research, simulation or implementation. Keep it current when work changes documented topology, electrical boundaries, model status or evidence gaps. Link to numbered reports for detailed evidence and keep assumptions and source conflicts explicit.
 - Cite the source document, page and circuit designation for significant circuit claims.
 - Distinguish verified facts, engineering assumptions, approximations and unknowns.
 - Do not assume Neve BA283 or BA284 circuits are present in the 31102 without schematic evidence.
