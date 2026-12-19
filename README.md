@@ -1,5 +1,7 @@
 # Amber Signal
 
+[![CI](https://github.com/kazeed/amber-signal/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/kazeed/amber-signal/actions/workflows/ci.yml)
+
 Amber Signal is an open-source, MIT-licensed C++20 project for engineering-derived recreations of classic analogue preamplifiers. It uses schematics, component models, numerical simulation and measurements to reproduce documented electrical behaviour.
 
 The project is in early development. Its focus is classic preamplifiers. Compressors, EQs, tape machines and other analogue equipment are outside the repository’s scope.
