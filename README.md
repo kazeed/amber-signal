@@ -33,7 +33,7 @@ The DSP core builds and tests independently of plugin frameworks and SDKs. Adapt
 
 | Status | Work |
 | --- | --- |
-| Completed | Historical source inventory and signal-path analysis, component and circuit-mathematics documentation, approved preliminary V1 scope and acceptance framework, portable C++20 build, CTest foundation, dependency and licensing policy, GitHub Actions CI, and the exploratory isolated NV ngspice reference. |
+| Completed | Historical source inventory and signal-path analysis, component and circuit-mathematics documentation, approved preliminary V1 scope and acceptance framework, portable C++20 build, CTest foundation, dependency and licensing policy, GitHub Actions CI, and the isolated NV ngspice reference and linear characterization. |
 | Planned | Numerical solver evaluation, real-time DSP implementation, Windows VST3 integration and Cubase verification, then CLAP integration. |
 
 The current library contains a sample-rate validation helper that accepts finite, strictly positive values in hertz. CTest exercises normal and invalid inputs. Amplifier processing and plugin adapters are planned.
@@ -58,5 +58,6 @@ Use the `release` preset for a Release build. The development guide covers tool 
 - [Dependencies and licensing](doc/07-dependencies.md) — standalone build policy and planned SDK integration.
 - [Continuous integration](doc/08-ci.md) — GitHub Actions jobs and local reproduction.
 - [BA283/AV NV reference simulation](doc/09-ngspice-reference.md) — ngspice fixture, measured simulation results and limitations.
+- [BA283/AV NV linear characterization](doc/10-linear-characterization.md) — simulated frequency, gain, phase and impedance with a future DSP comparison procedure.
 
 [MIT license](LICENSE)
