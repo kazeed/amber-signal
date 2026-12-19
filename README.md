@@ -1,2 +1,60 @@
-# amber-signal
-Circuit-accurate digital emulation of the classic Neve 31102 preamplifier, developed in C++ and delivered as a VST3 audio plugin.
+# Amber Signal
+
+Amber Signal is an open-source, MIT-licensed C++20 project for engineering-derived recreations of classic analogue preamplifiers. It uses schematics, component models, numerical simulation and measurements to reproduce documented electrical behaviour.
+
+The project is in early development. Its focus is classic preamplifiers. Compressors, EQs, tape machines and other analogue equipment are outside the repository’s scope.
+
+## First model — Neve 31102 microphone preamp
+
+The approved V1 boundary runs from microphone inputs A/B through the TF10015 input transformer and EK20149 sensitivity switching to the BA283/AV NV preamplifier and pre-EQ output at terminal D. The upper sensitivity group routes through the BA284 microphone amplifier before NV. The lower group bypasses the BA284 microphone amplifier. [Module schematic EH10067, pp. 1, 3 and 5](doc/diagrams/Neve31102scan.pdf) · [Approved V1 boundary](doc/05-scope-and-acceptance.md#approved-v1-boundary)
+
+The line input, EQ, filters, BA283/AV AM output amplifier, LO1166 output transformer and other channel circuitry are outside V1. The first planned electrical simulation covers only the isolated BA283/AV NV stage. [Circuit model](doc/CIRCUIT-MODEL.md)
+
+## Engineering philosophy
+
+Derive processing from circuit topology and component behaviour. Tie modelling decisions to schematics and test any simplification against a reproducible reference. Record assumptions and unresolved parameters, including transformer characteristics, fitted parts, and source and load conditions.
+
+Agreement with a simulation establishes parity with that reference under its stated conditions. Hardware accuracy requires calibrated measurements from an identified unit. Real-time processing must have bounded execution time and keep allocation, blocking and I/O out of the audio callback. [Fidelity criteria and procedures](doc/05-scope-and-acceptance.md#fidelity-criteria-and-procedures)
+
+## Architecture
+
+```text
+Shared C++20 DSP engine
+    ├── Standalone tests
+    ├── Future VST3 adapter
+    └── Future CLAP adapter
+```
+
+The DSP core builds and tests independently of plugin frameworks and SDKs. Adapters will handle format-specific integration. The first plugin target is Windows VST3 for Cubase 15 Pro. CLAP is an approved future format. [Dependency and adapter policy](doc/07-dependencies.md#plugin-architecture)
+
+## Current status
+
+| Status | Work |
+| --- | --- |
+| Completed | Historical source inventory and signal-path analysis, component and circuit-mathematics documentation, approved preliminary V1 scope and acceptance framework, portable C++20 build, CTest foundation, and dependency and licensing policy. |
+| In progress | GitHub Actions CI for AS-08, under review. |
+| Planned | Isolated NV ngspice reference simulation, numerical solver evaluation, real-time DSP implementation, Windows VST3 integration and Cubase verification, then CLAP integration. |
+
+The current library contains a sample-rate validation helper that accepts finite, strictly positive values in hertz. CTest exercises normal and invalid inputs. Amplifier processing and plugin adapters are planned.
+
+## Build and test
+
+On Ubuntu 22.04 or WSL2, install CMake 3.22 or later, Ninja, and a C++20 compiler. The development baseline has been tested with GCC 11 and Clang 14.
+
+```bash
+cmake --preset debug
+cmake --build --preset debug
+ctest --preset debug
+```
+
+Use the `release` preset for a Release build. The development guide covers tool installation, compiler selection and alternate build directories. [Development environment](doc/06-development-environment.md)
+
+## Documentation
+
+- [Circuit model](doc/CIRCUIT-MODEL.md) — current electrical understanding and evidence gaps.
+- [Scope and acceptance](doc/05-scope-and-acceptance.md) — approved V1 boundary and fidelity framework.
+- [Development environment](doc/06-development-environment.md) — build and test setup.
+- [Dependencies and licensing](doc/07-dependencies.md) — standalone build policy and planned SDK integration.
+- [Continuous integration](doc/08-ci.md) — GitHub Actions jobs and local reproduction.
+
+[MIT license](LICENSE)

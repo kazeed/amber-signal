@@ -1,0 +1,132 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  build:
+    name: Build and test (${{ matrix.compiler }}, ${{ matrix.preset }})
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        compiler: [gcc-11, clang-14]
+        preset: [debug, release]
+        include:
+          - compiler: gcc-11
+            package: g++-11
+            cxx: /usr/bin/g++-11
+          - compiler: clang-14
+            package: clang-14
+            cxx: /usr/bin/clang++-14
+    env:
+      CXX: ${{ matrix.cxx }}
+      PRESET: ${{ matrix.preset }}
+      COMPILER_PACKAGE: ${{ matrix.package }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Jammy build tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends cmake ninja-build "$COMPILER_PACKAGE"
+          "$CXX" --version
+          /usr/bin/cmake --version
+          /usr/bin/ctest --version
+          /usr/bin/ninja --version
+      - name: Configure, build and test
+        env:
+          BUILD_DIR: ${{ runner.temp }}/amber-signal-build
+        run: |
+          # Prefer an unprivileged network namespace where the runner allows it.
+          offline=()
+          if unshare --user --map-root-user --net true; then
+            offline=(unshare --user --map-root-user --net)
+            echo "Configure, build and CTest will run with networking isolated."
+          else
+            echo "::warning::Network namespace unavailable. See doc/08-ci.md for the local offline check."
+          fi
+          "${offline[@]}" /usr/bin/cmake --preset "$PRESET" -B "$BUILD_DIR" -DCMAKE_MAKE_PROGRAM=/usr/bin/ninja
+          "${offline[@]}" /usr/bin/cmake --build "$BUILD_DIR"
+          "${offline[@]}" /usr/bin/ctest --test-dir "$BUILD_DIR" --output-on-failure --no-tests=error
+
+  quality:
+    name: Formatting and static analysis (LLVM 14)
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    env:
+      CXX: /usr/bin/clang++-14
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Jammy LLVM tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends cmake ninja-build clang-14 clang-format-14 clang-tidy-14
+          "$CXX" --version
+          /usr/bin/cmake --version
+          /usr/bin/ninja --version
+          clang-format-14 --version
+          clang-tidy-14 --version
+      - name: Check formatting
+        id: format
+        run: |
+          git ls-files -z -- 'src/*.cpp' 'src/*.h' 'src/*.hpp' 'tests/*.cpp' 'tests/*.h' 'tests/*.hpp' |
+            xargs -0 -r clang-format-14 --style=file --dry-run --Werror
+      - name: Analyze project translation units
+        if: ${{ !cancelled() && steps.format.outcome != 'skipped' }}
+        env:
+          BUILD_DIR: ${{ runner.temp }}/amber-signal-quality
+        run: |
+          /usr/bin/cmake --preset debug -B "$BUILD_DIR" -DCMAKE_MAKE_PROGRAM=/usr/bin/ninja
+          run-clang-tidy-14 -quiet -clang-tidy-binary clang-tidy-14 -p "$BUILD_DIR" "$PWD/(src|tests)/"
+
+  sanitizers:
+    name: ASan and UBSan (Clang 14, debug)
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    env:
+      CXX: /usr/bin/clang++-14
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Jammy sanitizer tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends cmake ninja-build clang-14 libclang-common-14-dev llvm-14
+          "$CXX" --version
+          /usr/bin/cmake --version
+          /usr/bin/ctest --version
+          /usr/bin/ninja --version
+          llvm-symbolizer-14 --version
+      - name: Configure and build with sanitizers
+        env:
+          BUILD_DIR: ${{ runner.temp }}/amber-signal-sanitizers
+        run: |
+          # Use a non-PIE test executable to avoid sanitizer startup instability.
+          /usr/bin/cmake --preset debug -B "$BUILD_DIR" -DCMAKE_MAKE_PROGRAM=/usr/bin/ninja \
+            -DCMAKE_CXX_FLAGS="-fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer -fno-pie" \
+            -DCMAKE_EXE_LINKER_FLAGS="-fsanitize=address,undefined -no-pie"
+          /usr/bin/cmake --build "$BUILD_DIR"
+      - name: Run CTest with sanitizers
+        env:
+          BUILD_DIR: ${{ runner.temp }}/amber-signal-sanitizers
+          ASAN_OPTIONS: detect_leaks=1
+          ASAN_SYMBOLIZER_PATH: /usr/bin/llvm-symbolizer-14
+          UBSAN_OPTIONS: print_stacktrace=1
+        run: /usr/bin/ctest --test-dir "$BUILD_DIR" --output-on-failure --no-tests=error
