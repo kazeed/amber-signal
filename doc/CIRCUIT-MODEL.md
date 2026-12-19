@@ -1,0 +1,42 @@
+# Neve 31102 electrical specification
+
+## Source baseline
+
+| Original evidence | What it establishes |
+| --- | --- |
+| [Neve31102scan.pdf, EH10067](diagrams/Neve31102scan.pdf) | Module wiring attributed to the 31102. Five overlapping scans, with issues 1–5 visible on p. 4 and issue 5 dated 1 February 1978. The perimeter and title block are incomplete. |
+| [0283-allvers.pdf, EX/10 283](diagrams/0283-allvers.pdf#page=2) | BA283 AM and AV circuits on p. 2, dated 15 November 1971, with changes through D (23 November 1972). The AV/AVA, AM/AMA and NV service sheets on pp. 3–5 include alternate parts. |
+| [0284_preamp_2x_EQ_amp_EX10284+doc.pdf, EX/10,284](diagrams/0284_preamp_2x_EQ_amp_EX10284+doc.pdf#page=2) | BA284 topology on p. 2, dated 15 November 1971, with changes through C (15 November 1972). The service sheet and parts list are on p. 1. |
+
+Use the original schematics as primary evidence. The [AS-01 source inventory](01-source-inventory.md) records provenance and page contents. The [AS-01 source gaps](01-source-gaps.md) record limits and discrepancies. **Documented** refers to what a source actually shows. **Conflicting** marks incompatible source entries. **Assumed** marks a hypothetical modelling choice. **Unknown** marks missing or inconclusive evidence. A drawing issue alone does not establish a fitted assembly revision.
+
+## Documented topology and boundaries
+
+- **Mic.** Module A/B feed TF10015. EK20149 routes the upper sensitivity group through the BA284 mic amplifier ahead of BA283/AV NV. Lower rows bypass the BA284 mic section. BA283/AV P goes to module D, MIC PRE EQ O/P. [EH10067 pp. 1, 3 and 5, TF10015, S1 and D](diagrams/Neve31102scan.pdf#page=1)
+- **Line and EQ.** Module M enters a cropped line block. Its visible K branch feeds the EQ network and the alternate S3 contact. EH documents external connections to BA205, BA211/A, BA182/A and BA194/A. The card internals, full switch schedules, R72 crossing, and any D-to-M console connection remain **unknown**. [EH10067 pp. 1–5, M, S3–S8 and filter cards](diagrams/Neve31102scan.pdf)
+- **Output.** BA283/AV AM takes signal at board L and drives T3 LO1166 through B/M. S9 reverses secondary polarity. The S3-to-L join, F lead destination, and final output and shield termination remain **unknown** at the right crop. TF10015 and LO1166 ratios, winding and core data, actual loads and bias conditions are **unknown**. [EH10067 p. 2, BA283/AV, T3 and S9](diagrams/Neve31102scan.pdf#page=2)
+- **Supply and return.** The documented branches are EH R74/C2 to the shared preamp N rail, R75/C11 to BA284 EQ D/L, and R78/C14/C15 to BA283/AV M and the LO1166 primary supply. The B− bonds shown on EH establish local references. Actual supply voltage, ripple, impedance and complete chassis/console bonding are **unknown**. [EH10067 pp. 1–2 and 4, B+/B− and supply branches](diagrams/Neve31102scan.pdf#page=2)
+
+See the [AS-02 signal trace and evidence matrix](02-signal-path.md) and its [block diagrams](diagrams/31102-signal-path.md).
+
+## Five amplifier sections
+
+| Section | Devices and signal ports | EH10067 role and model status |
+| --- | --- | --- |
+| BA284 mic | T1–T3, U → P, S/T feedback and gain, N/V supply | Upper sensitivity group before NV. Schematic topology available. Fitted parts and drive/load conditions unknown. |
+| BA283/AV NV | TR4–TR6, U → P, S/T feedback and gain, N/V supply | Mic preamp output to module D. Component-level specification available for a revision-qualified exploratory model. |
+| BA284 first EQ | T4–T6, C → E, D/A supply | Active section around BA205, with E also wired to BA211/A B. Core schematic available. Integrated EQ response unknown. |
+| BA284 second EQ | T7–T9, K → M, L/H supply | Active section around BA211/A. M reaches the S7 high-pass interface through R72. Core schematic available. Integrated response unknown. |
+| BA283/AV AM | TR1–TR3, L → B/F, K gain, M/J supply, A bias option | Drives LO1166 at B/M. Transistor schematic available. The fitted transformer load and operating point are unknown. |
+
+[EH10067 pp. 1–2 and 4–5, board pins](diagrams/Neve31102scan.pdf) · [EX/10 283 p. 2, TR1–TR6](diagrams/0283-allvers.pdf#page=2) · [EX/10,284 p. 2, T1–T9](diagrams/0284_preamp_2x_EQ_amp_EX10284+doc.pdf#page=2) · [AS-03 terminal map and component matrix](03-amplifier-board-analysis.md)
+
+## Current milestone and next dependency
+
+**AS-04 specifies the isolated BA283/AV NV stage.** Its documentary baseline is EX/10 283 through D, with all 25 components and 14 nodes mapped. EH10067 documents the 18 kΩ S–U feedback resistor and shows open, 330 Ω and 120 Ω external T–V cases. The board R19 remains wired in all cases. The matching BA284 mic topology does not establish matching installed gain or bias. [AS-04 component model](04-component-model.md) · [AS-04 circuit mathematics](04-circuit-mathematics.md)
+
+**Conflicting.** NV C12/C13/C17 values, AV/AM output capacitor values and TR3 type, BA284 capacitor values and gain-table differences remain tied to their sources. The AS-04 specification uses one documentary baseline, and fitted values remain unknown. [AS-03 conflicts](03-amplifier-board-analysis.md#values-and-revisions-in-conflict) · [AS-04 NV alternatives](04-component-model.md#revision-conflicts)
+
+**Assumed.** The exploratory rail, source impedance, load, temperature, ideal passives and any substitute NPN device model are fixture choices. The [AS-04 fixture and validation plan](04-component-model.md#exploratory-fixture-and-simulation-records) defines the consistency checks and measurement comparisons.
+
+**Next dependency.** Pin a traceable candidate BJT model and implement the local NV ngspice fixture to check connectivity, bias and response under its declared assumptions. For hardware calibration, first identify the fitted board revision, C12/C13/C17 and BC184C devices, then measure N–V and the DC operating point, U source impedance, D load and U-to-P transfer. Obtain EK20149 and TF10015 data before extending the stage comparison to module A/B-to-D. [AS-04 evidence priorities](04-component-model.md#remaining-evidence-by-impact)
