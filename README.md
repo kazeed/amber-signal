@@ -33,8 +33,8 @@ The DSP core builds and tests independently of plugin frameworks and SDKs. Adapt
 
 | Status | Work |
 | --- | --- |
-| Completed | Historical source inventory and signal-path analysis, approved preliminary V1 scope and acceptance framework, portable C++20 build, CTest, dependency and licensing policy, GitHub Actions CI, and the isolated NV ngspice reference, linear characterization and nonlinear circuit formulation. |
-| Planned | Offline numerical solver prototype and parity evaluation, real-time DSP implementation, Windows VST3 integration and Cubase verification, then CLAP integration. |
+| Completed | Historical source inventory and signal-path analysis, approved preliminary V1 scope and acceptance framework, portable C++20 build, CTest, dependency and licensing policy, GitHub Actions CI, and the isolated NV ngspice reference, linear characterization and nonlinear circuit formulation. Transformer research verifies the TF10015 wiring and defines the measurement plan. |
+| Planned | TF10015 bench characterization, offline numerical solver prototype and parity evaluation, real-time DSP implementation, Windows VST3 integration and Cubase verification, then CLAP integration. |
 
 The current library contains a sample-rate validation helper that accepts finite, strictly positive values in hertz. CTest exercises normal and invalid inputs. Amplifier processing and plugin adapters are planned.
 
@@ -60,5 +60,6 @@ Use the `release` preset for a Release build. The development guide covers tool 
 - [BA283/AV NV reference simulation](doc/09-ngspice-reference.md) — ngspice fixture, measured simulation results and limitations.
 - [BA283/AV NV linear characterization](doc/10-linear-characterization.md) — simulated frequency, gain, phase and impedance with a future DSP comparison procedure.
 - [BA283/AV NV nonlinear formulation](doc/11-nonlinear-model-and-solver.md) — transistor currents, stored charge, feedback equations and solver diagnostics.
+- [Transformer modelling](doc/12-transformer-modelling.md) — TF10015 and LO1166 evidence, model limits and bench measurement plan.
 
 [MIT license](LICENSE)

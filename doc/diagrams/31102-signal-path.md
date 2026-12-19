@@ -8,7 +8,7 @@ Solid arrows show documented signal or switch paths. A solid line without an arr
 
 ```mermaid
 flowchart LR
-    AB["Module A / B"] --> TF["TF10015<br/>Primary 7 / 8<br/>Secondaries 1–2 and 3–4"]
+    AB["Module A / B"] --> TF["TF10015<br/>Primary 7 (dot)–8<br/>Secondary windings 1 (dot)–3 and 2 (dot)–4<br/>Straps 1 + 2 hot, 3 + 4 return"]
     TF --> S1a["EK20149<br/>S1a common"]
     S1a -->|Upper group| B284["BA284 input amp<br/>U to P · T1–T3"]
     B284 -->|Direct contacts or R4–R7 taps| S1b["S1b common"]

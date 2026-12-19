@@ -28,7 +28,7 @@ The mosaic is an alignment aid. The trace uses original tiles to resolve overlap
 
 ## Microphone and sensitivity network
 
-A and B go to TF10015 primary 7 and 8. The two secondary sections are drawn in parallel, with 1–2 on the hot side and 3–4 on the return side. C1 (1 nF) in series with R87 (2.2 kΩ) shunts that secondary. Transformer terminal 6 has an earth symbol. Secondary return joins the B− network, which runs through BA284 V and BA283/AV V. [EH p. 1, TF10015, C1/R87 and V](diagrams/Neve31102scan.pdf#page=1) · [EH p. 2, B−](diagrams/Neve31102scan.pdf#page=2)
+A and B go to TF10015 primary pins 7 and 8. The two secondary windings span pins 1–3 and 2–4. The straps join 1 + 2 at secondary hot and 3 + 4 at return. EH dots pins 7, 1 and 2, so the secondary hot relative to return is in phase with A relative to B. C1 (1 nF) in series with R87 (2.2 kΩ) shunts that secondary. Transformer terminal 6 has an earth symbol. Secondary return joins the B− network, which runs through BA284 V and BA283/AV V. [EH p. 1, TF10015, C1/R87 and V](diagrams/Neve31102scan.pdf#page=1) · [EH p. 2, B−](diagrams/Neve31102scan.pdf#page=2)
 
 EK20149 gangs S1a, S1b and S1c. S1a receives the secondary hot conductor, S1b feeds BA283/AV U, and S1c carries its gain contact T. The traced contact rows give these paths:
 
@@ -79,10 +79,11 @@ Source keys above resolve to the PDF filenames. A dash in the last column means 
 
 | Source node or terminal | Destination node or terminal | Intervening component or functional block | Source evidence | Confidence | Missing evidence |
 | --- | --- | --- | --- | --- | --- |
-| Module A/B | TF10015 7/8 | Mic primary wiring | EH p. 1, A/B and TF10015 | Confirmed | — |
-| TF10015 1/2 | S1a common | Parallel secondaries, hot conductor | EH p. 1, TF10015 and cable 1 | Confirmed | — |
-| TF10015 1/2 | TF10015 3/4 | Series C1/R87 across the secondary | EH p. 1, C1/R87 | Confirmed | — |
-| TF10015 3/4 | B− | Secondary return and V nodes | EH pp. 1–2, TF10015, BA284/BA283 V and B− | Confirmed | — |
+| Module A/B | TF10015 7/8 | Mic primary wiring, pin 7 dotted | EH p. 1, A/B and TF10015 | Confirmed | — |
+| TF10015 pins 1 and 2 | TF10015 pins 3 and 4, respectively | Separate secondary windings 1–3 and 2–4, dotted at 1 and 2 | EH p. 1, TF10015 coil symbols and dots | Confirmed | Turns ratio and winding parameters |
+| TF10015 1 + 2 | S1a common | Parallel hot strap and conductor | EH p. 1, TF10015 and cable 1 | Confirmed | — |
+| TF10015 1 + 2 | TF10015 3 + 4 | Series C1/R87 across the secondary | EH p. 1, C1/R87 | Confirmed | — |
+| TF10015 3 + 4 | B− | Parallel return strap and V nodes | EH pp. 1–2, TF10015, BA284/BA283 V and B− | Confirmed | — |
 | TF10015 6 | Earth symbol | Transformer earth connection | EH p. 1, TF10015 pin 6 | Confirmed | Full chassis and console bonding |
 | S1a common, upper group | BA284 U | High-sensitivity contact bus | EH p. 1, S1a and cable 3 | Confirmed | Complete EK20149 detent schedule |
 | BA284 U | BA284 P | T1–T3, board C1/C8, T–V via EH R51, S–U via EH R30 | 284 pp. 1–2, EX/10,284. EH p. 1, R30/R51 | Confirmed | Fitted board revision and gain under module loading |
@@ -133,7 +134,7 @@ Source keys above resolve to the PDF filenames. A dash in the last column means 
 1. **EH10067 perimeter and change notes.** Recover the top-edge line block identity, right-edge continuations at BA283/AV F/L, S3, S9, both supply rails and the S7b position-1 resistor. The clipped note beside the filters mentions bleed resistors, and the issue 2 strip mentions 11, 12 and 14. The surviving text leaves their full instructions open. Resolve the R72/GY-GN crossing from a clearer print or continuity evidence. [EH pp. 2 and 4](diagrams/Neve31102scan.pdf#page=4)
 2. **Switch and card references.** Obtain EK20149, EK20107, EK20065 and the remaining switch schedules. The S4/S6 table fragment and visible OFF contacts establish some settings. Complete frequency selection, wiper behaviour and internal routes need those schedules and the BA194/A, BA182/A, BA205 and BA211/A board drawings. [EH pp. 1–5](diagrams/Neve31102scan.pdf)
 3. **Fitted assemblies.** EX/10 283 and EX/10,284 establish board terminals and stage functions. EH does not date the installed board builds or resolve the AV/AVA output transistor and capacitor differences, BA283 input capacitors or BA284 capacitor discrepancies listed in AS-01. BA284 board C7/C8 also read 22 µF/16 V on the schematic and 25 µF/16 V in the parts list. Preserve the alternatives until a revision-matched assembly list or serial-identified hardware resolves them. [AV pp. 2–5](diagrams/0283-allvers.pdf#page=2) · [284 pp. 1–2](diagrams/0284_preamp_2x_EQ_amp_EX10284+doc.pdf) · [AS-01 discrepancies](01-source-gaps.md#discrepancies)
-4. **Console wiring and transformer data.** Recover the connector and harness drawings to establish any D-to-M path, the line block options, output termination and local versus console bonding. TF10015 and LO1166 winding, loading and core data remain open. [EH pp. 1–2](diagrams/Neve31102scan.pdf) · [AS-01 modelling gaps](01-source-gaps.md#missing-references-for-modelling)
+4. **Console wiring and transformer data.** Recover the connector and harness drawings to establish any D-to-M path, the line block options, output termination and local versus console bonding. Fitted TF10015 and LO1166 winding, loading and core data remain open. AS-12 records the later source investigation and the measurement plan. [EH pp. 1–2](diagrams/Neve31102scan.pdf) · [AS-01 modelling gaps](01-source-gaps.md#missing-references-for-modelling) · [AS-12 transformer evidence](12-transformer-modelling.md)
 
 The next Kanban task should obtain a revision-matched uncropped EH10067 and EK20149, or record continuity and fitted parts from a serial-identified module if the drawings remain unavailable. Prioritize a verified A/B-to-D wiring and gain schedule with documented TF10015 loading before selecting a first circuit simulation stage. Measure or recover the D–M and S3–L interconnects before modelling a complete channel.
 
