@@ -10,7 +10,7 @@ The project is in early development. Its focus is classic preamplifiers. Compres
 
 The approved V1 boundary runs from microphone inputs A/B through the TF10015 input transformer and EK20149 sensitivity switching to the BA283/AV NV preamplifier and pre-EQ output at terminal D. The upper sensitivity group routes through the BA284 microphone amplifier before NV. The lower group bypasses the BA284 microphone amplifier. [Module schematic EH10067, pp. 1, 3 and 5](doc/diagrams/Neve31102scan.pdf) · [Approved V1 boundary](doc/05-scope-and-acceptance.md#approved-v1-boundary)
 
-The line input, EQ, filters, BA283/AV AM output amplifier, LO1166 output transformer and other channel circuitry are outside V1. The first planned electrical simulation covers only the isolated BA283/AV NV stage. [Circuit model](doc/CIRCUIT-MODEL.md)
+The line input, EQ, filters, BA283/AV AM output amplifier, LO1166 output transformer and other channel circuitry are outside V1. A reproducible ngspice fixture covers the isolated BA283/AV NV stage using an exploratory transistor substitute. [Circuit model](doc/CIRCUIT-MODEL.md) · [ngspice reference](doc/09-ngspice-reference.md)
 
 ## Engineering philosophy
 
@@ -33,8 +33,8 @@ The DSP core builds and tests independently of plugin frameworks and SDKs. Adapt
 
 | Status | Work |
 | --- | --- |
-| Completed | Historical source inventory and signal-path analysis, component and circuit-mathematics documentation, approved preliminary V1 scope and acceptance framework, portable C++20 build, CTest foundation, dependency and licensing policy, and GitHub Actions CI (AS-08). |
-| Planned | Isolated NV ngspice reference simulation, numerical solver evaluation, real-time DSP implementation, Windows VST3 integration and Cubase verification, then CLAP integration. |
+| Completed | Historical source inventory and signal-path analysis, component and circuit-mathematics documentation, approved preliminary V1 scope and acceptance framework, portable C++20 build, CTest foundation, dependency and licensing policy, GitHub Actions CI, and the exploratory isolated NV ngspice reference. |
+| Planned | Numerical solver evaluation, real-time DSP implementation, Windows VST3 integration and Cubase verification, then CLAP integration. |
 
 The current library contains a sample-rate validation helper that accepts finite, strictly positive values in hertz. CTest exercises normal and invalid inputs. Amplifier processing and plugin adapters are planned.
 
@@ -57,5 +57,6 @@ Use the `release` preset for a Release build. The development guide covers tool 
 - [Development environment](doc/06-development-environment.md) — build and test setup.
 - [Dependencies and licensing](doc/07-dependencies.md) — standalone build policy and planned SDK integration.
 - [Continuous integration](doc/08-ci.md) — GitHub Actions jobs and local reproduction.
+- [BA283/AV NV reference simulation](doc/09-ngspice-reference.md) — ngspice fixture, measured simulation results and limitations.
 
 [MIT license](LICENSE)
