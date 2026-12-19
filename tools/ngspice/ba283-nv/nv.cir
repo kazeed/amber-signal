@@ -1,0 +1,30 @@
+* EX/10 283 p. 2, through D. Isolated NV, ideal passives.
+* TR4/TR5/TR6 are marked BC184C; the staged 2N3904 is an exploratory substitute.
+* Capacitor first terminal is positive where the drawing marks polarity.
+.subckt NV U P S T N V params: cap12=22u cap13=125u cap17=400u
+QTR4 C4_B5 B4 E4 2N3904
+QTR5 C5_B6 C4_B5 E5 2N3904
+QTR6 N C5_B6 E6 2N3904
+R9 U V 120k
+R10 B4 BIAS 68k
+R11 N NFILT 33k
+R12 NFILT C4_B5 47k
+R13 N C5_B6 5.1k
+R14 E5 BIAS 470
+R15 BIAS V 1.5k
+R16 S V 10k
+R17 E6 E4 2.2k
+R18 E4 V 390
+R19 T V 1.8k
+R20 P V 51k
+C8 B4 U 10u
+C9 B4 C4_B5 100p
+C10 B4 E4 1500p
+C11 C4_B5 V 680p
+C12 NFILT V {cap12}
+C13 BIAS V {cap13}
+C14 E5 S 22u
+C15 E6 P 22u
+C16 E6 V 1000p
+C17 E4 T {cap17}
+.ends NV
