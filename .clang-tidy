@@ -1,0 +1,9 @@
+Checks: >-
+  -*,
+  bugprone-suspicious-semicolon,
+  bugprone-use-after-move,
+  clang-analyzer-*,
+  performance-unnecessary-copy-initialization,
+  performance-unnecessary-value-param
+WarningsAsErrors: '*'
+HeaderFilterRegex: '(^|/)src/include/amber_signal/'
