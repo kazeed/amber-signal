@@ -1,0 +1,320 @@
+{
+  "bias": {
+    "qtr4": {
+      "spice": {
+        "vbe": 0.6176502802948565,
+        "vbc": -1.3695383589339618,
+        "ic": 0.00013869782986143049,
+        "ib": 1.3758770988395362e-06,
+        "gm": 0.005385560078947186,
+        "go": 1.8395050089677812e-06,
+        "gpi": 4.518537448640008e-05,
+        "gmu": 1.0000001318546388e-12
+      },
+      "max_current_error_a": 3.3881317890172014e-21,
+      "max_derivative_error_s": 1.5017024082575325e-12
+    },
+    "qtr5": {
+      "spice": {
+        "vbe": 0.673720802448976,
+        "vbc": -5.218480709162647,
+        "ic": 0.0012726284015938014,
+        "ib": 8.849002445959348e-06,
+        "gm": 0.04866539975142366,
+        "go": 1.605871033716105e-05,
+        "gpi": 0.0002970668059362417,
+        "gmu": 1.0000000006254834e-12
+      },
+      "max_current_error_a": 1.6940658945086007e-20,
+      "max_derivative_error_s": 1.252122711070669e-11
+    },
+    "qtr6": {
+      "spice": {
+        "vbe": 0.6953732095512795,
+        "vbc": -6.581321488668529,
+        "ic": 0.0029413758086964227,
+        "ib": 1.83675095329059e-05,
+        "gm": 0.11016279123862777,
+        "go": 3.6488370960669416e-05,
+        "gpi": 0.0006224160737565646,
+        "gmu": 1.000000000247252e-12
+      },
+      "max_current_error_a": 4.0657581468206416e-20,
+      "max_derivative_error_s": 2.5520099922182737e-11
+    }
+  },
+  "tiny_sines": {
+    "open": {
+      "refined": {
+        "positive": {
+          "p_g": {
+            "real": 6.99431061012049,
+            "imag": -0.006407983038200225,
+            "db": 16.894901944761532,
+            "deg": -0.052492704573946065
+          }
+        },
+        "negative": {
+          "p_g": {
+            "real": 6.937911834898618,
+            "imag": -0.022156014671152885,
+            "db": 16.82461982311245,
+            "deg": -0.18297174226844423
+          }
+        },
+        "polarity_complex_delta_v_per_v": 0.058556146960328966
+      },
+      "tight": {
+        "positive": {
+          "initialization_failure": "Timestep too small; initial timepoint: trouble with node \"xnv.c5_b6\""
+        },
+        "negative": {
+          "initialization_failure": "Timestep too small; initial timepoint: trouble with node \"xnv.c5_b6\""
+        }
+      },
+      "bypass-off": {
+        "positive": {
+          "p_g": {
+            "real": 6.99431061012049,
+            "imag": -0.006407983038200225,
+            "db": 16.894901944761532,
+            "deg": -0.052492704573946065
+          }
+        },
+        "negative": {
+          "p_g": {
+            "real": 6.937911834898618,
+            "imag": -0.022156014671152885,
+            "db": 16.82461982311245,
+            "deg": -0.18297174226844423
+          }
+        },
+        "polarity_complex_delta_v_per_v": 0.058556146960328966
+      }
+    },
+    "330ohm": {
+      "refined": {
+        "positive": {
+          "p_g": {
+            "real": 12.55102704855032,
+            "imag": -0.03174693698652649,
+            "db": 21.97361309652262,
+            "deg": -0.14492532089361207
+          }
+        },
+        "negative": {
+          "p_g": {
+            "real": 12.286414823451484,
+            "imag": -0.03518563691893344,
+            "db": 21.78853910181946,
+            "deg": -0.1640822821560333
+          }
+        },
+        "polarity_complex_delta_v_per_v": 0.26463456752469566
+      },
+      "tight": {
+        "positive": {
+          "initialization_failure": "Timestep too small; initial timepoint: trouble with node \"xnv.c5_b6\""
+        },
+        "negative": {
+          "initialization_failure": "Timestep too small; initial timepoint: trouble with node \"xnv.c5_b6\""
+        }
+      },
+      "bypass-off": {
+        "positive": {
+          "p_g": {
+            "real": 12.55102704855032,
+            "imag": -0.03174693698652649,
+            "db": 21.97361309652262,
+            "deg": -0.14492532089361207
+          }
+        },
+        "negative": {
+          "p_g": {
+            "real": 12.286414823451484,
+            "imag": -0.03518563691893344,
+            "db": 21.78853910181946,
+            "deg": -0.1640822821560333
+          }
+        },
+        "polarity_complex_delta_v_per_v": 0.26463456752469566
+      }
+    },
+    "120ohm": {
+      "refined": {
+        "positive": {
+          "p_g": {
+            "real": 21.53529095538524,
+            "imag": -0.04452856242173055,
+            "db": 26.663033442369727,
+            "deg": -0.11847042437975433
+          }
+        },
+        "negative": {
+          "p_g": {
+            "real": 20.852098288457775,
+            "imag": -0.05640842107018445,
+            "db": 26.38302704826646,
+            "deg": -0.15499430934376443
+          }
+        },
+        "polarity_complex_delta_v_per_v": 0.6832959469987866
+      },
+      "tight": {
+        "positive": {
+          "initialization_failure": "Timestep too small; initial timepoint: trouble with node \"xnv.c5_b6\""
+        },
+        "negative": {
+          "initialization_failure": "Timestep too small; initial timepoint: trouble with node \"xnv.c5_b6\""
+        }
+      },
+      "bypass-off": {
+        "positive": {
+          "p_g": {
+            "real": 21.53529095538524,
+            "imag": -0.04452856242173055,
+            "db": 26.663033442369727,
+            "deg": -0.11847042437975433
+          }
+        },
+        "negative": {
+          "p_g": {
+            "real": 20.852098288457775,
+            "imag": -0.05640842107018445,
+            "db": 26.38302704826646,
+            "deg": -0.15499430934376443
+          }
+        },
+        "polarity_complex_delta_v_per_v": 0.6832959469987866
+      }
+    }
+  },
+  "abrupt": {
+    "open": {
+      "trap": {
+        "p_min_v": -0.2043266498799312,
+        "p_max_v": 0.1673173348941006,
+        "accepted": 16051.0,
+        "rejected": 5.0,
+        "max_delta_from_fine_trap_v": 0.004527397361016483,
+        "max_delta_time_s": 0.0050005
+      },
+      "trap-fine": {
+        "p_min_v": -0.20545752124657213,
+        "p_max_v": 0.16853201216564884,
+        "accepted": 64029.0,
+        "rejected": 2.0
+      },
+      "be": {
+        "p_min_v": -0.19577181179008107,
+        "p_max_v": 0.1619517634491885,
+        "accepted": 16209.0,
+        "rejected": 168.0,
+        "max_delta_from_fine_trap_v": 0.009685709456491054,
+        "max_delta_time_s": 0.0050025
+      }
+    },
+    "330ohm": {
+      "trap": {
+        "p_min_v": -0.35580802516940935,
+        "p_max_v": 0.29279402771599905,
+        "accepted": 16064.0,
+        "rejected": 12.0,
+        "max_delta_from_fine_trap_v": 0.004233104802978005,
+        "max_delta_time_s": 0.0020005
+      },
+      "trap-fine": {
+        "p_min_v": -0.3582033787694172,
+        "p_max_v": 0.29530743827395867,
+        "accepted": 64041.0,
+        "rejected": 6.0
+      },
+      "be": {
+        "p_min_v": -0.34377079841686964,
+        "p_max_v": 0.2875082620790508,
+        "accepted": 16268.0,
+        "rejected": 230.0,
+        "max_delta_from_fine_trap_v": 0.014432580352547575,
+        "max_delta_time_s": 0.005003
+      }
+    },
+    "120ohm": {
+      "trap": {
+        "p_min_v": -0.5884966382111543,
+        "p_max_v": 0.4856245443197338,
+        "accepted": 16061.0,
+        "rejected": 9.0,
+        "max_delta_from_fine_trap_v": 0.007479870433257929,
+        "max_delta_time_s": 0.005003
+      },
+      "trap-fine": {
+        "p_min_v": -0.588327393819366,
+        "p_max_v": 0.4861136133866921,
+        "accepted": 64037.0,
+        "rejected": 4.0
+      },
+      "be": {
+        "p_min_v": -0.5742101073776169,
+        "p_max_v": 0.47695281612438833,
+        "accepted": 16288.0,
+        "rejected": 264.0,
+        "max_delta_from_fine_trap_v": 0.014133287043932796,
+        "max_delta_time_s": 0.0050015
+      }
+    }
+  },
+  "overload": {
+    "as09_summary": {
+      "points": 80001,
+      "relative_gain_db": -4.042080592422505,
+      "plateau_min_p_v": -5.2582882169717795,
+      "plateau_max_p_v": 6.399677602806047,
+      "plateau_max_vbc_v": {
+        "qtr4": 0.6134185353239827,
+        "qtr5": 0.6050523342331449,
+        "qtr6": -0.1917694755513324
+      },
+      "max_stimulus_error_v": 3.855154666998484e-06,
+      "last_cycle_gain_delta_db": -1.0741947487336887,
+      "recovery_s": null
+    },
+    "native_points": 328252,
+    "regions": {
+      "qtr4": {
+        "peak_vbc_v": 0.6120605755442297,
+        "min_vbe_v": 0.2924180446620078,
+        "peak_qbc_c": 2.895872936779927e-11,
+        "peak_qbe_c": 3.5600478557806495e-12,
+        "vbe_at_peak_vbc_v": 0.6482370908701633,
+        "min_forward_junction_drive_fraction": 3.1800244284680244e-06,
+        "pre_burst_qbe_c": 3.2754461314658805e-12,
+        "pre_burst_qbc_c": -4.142968902796377e-12,
+        "charge_equation_max_error_c": 3.2311742677852644e-27
+      },
+      "qtr5": {
+        "peak_vbc_v": 0.6060150197104086,
+        "min_vbe_v": -0.5291004956543901,
+        "peak_qbc_c": 2.341387348126103e-11,
+        "peak_qbe_c": 4.482669507422376e-12,
+        "vbe_at_peak_vbc_v": 0.6938201415678851,
+        "min_forward_junction_drive_fraction": 0.0,
+        "pre_burst_qbe_c": 3.973826656848807e-12,
+        "pre_burst_qbc_c": -1.2604174744170761e-11,
+        "charge_equation_max_error_c": 1.6155871338926322e-27
+      },
+      "qtr6": {
+        "peak_vbc_v": -0.18624590493307558,
+        "min_vbe_v": 0.6470887547511568,
+        "peak_qbc_c": -6.53073646513061e-13,
+        "peak_qbe_c": 5.650411764034177e-12,
+        "vbe_at_peak_vbc_v": 0.7165162267783334,
+        "min_forward_junction_drive_fraction": 0.15269453587993043,
+        "pre_burst_qbe_c": 4.617390561376107e-12,
+        "pre_burst_qbc_c": -1.5133798549098603e-11,
+        "charge_equation_max_error_c": 1.6155871338926322e-27
+      }
+    },
+    "accepted": 328252.0,
+    "rejected": 6132.0
+  }
+}
