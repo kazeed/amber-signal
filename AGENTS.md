@@ -36,7 +36,7 @@ Our objective is engineering fidelity to documented electrical behaviour, not me
 
 ## DSP and real-time audio
 
-- The DSP engine must be independent of VST3, GUI frameworks and operating-system APIs.
+- The DSP engine must be independent of VST3, CLAP, GUI frameworks and operating-system APIs.
 - The audio processing callback must not perform heap allocations, blocking I/O, logging, filesystem access or potentially blocking synchronization.
 - Do not allow exceptions to escape audio callbacks.
 - Ensure predictable bounded processing time.
@@ -64,7 +64,8 @@ Our objective is engineering fidelity to documented electrical behaviour, not me
 
 - Use CMake as the primary build system.
 - Prefer the official Steinberg VST3 SDK for plugin integration.
-- Pin dependency versions; avoid floating branches and unverified downloads.
+- Keep the standalone DSP and test build offline. Stage optional plugin SDKs explicitly before configuring their adapters.
+- Pin future third-party dependencies to immutable commits or verifiable release artifacts. Record transitive pins and redistribution obligations, and update them through reviewed pull requests. See [the dependency policy](doc/07-dependencies.md).
 - Use standard package management or CMake dependency mechanisms where appropriate.
 - Keep the build reproducible on WSL Ubuntu and Windows.
 - Do not commit generated binaries or vendored dependencies unless justified.
