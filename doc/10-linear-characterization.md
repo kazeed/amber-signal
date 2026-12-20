@@ -4,7 +4,7 @@ The isolated NV fixture has a nearly flat audible-band magnitude response with g
 
 ## Circuit and test definitions
 
-The through-D deck is the EX/10 283 p. 2 TR4–TR6 NV section. Board R19 is present in all cases. The fixture retains EH10067 R31 (18 kΩ from S to U) and evaluates the open, 330 Ω and 120 Ω local T–V branches. It uses an ideal +15 V supply at N relative to V, 25 °C circuit temperature, and the same locally staged Fairchild-attributed 2N3904 card, with normalized SHA-256 `876a0c7b3bb96d862cf3e78f02a7e38dcf12a69ad56889e5f7c60f42a4379f8e`. BC184C remains the documented part. The transformer, BA284 and other surrounding circuitry are outside the experiment. [EX/10 283 p. 2](diagrams/0283-allvers.pdf#page=2) · [EH10067 pp. 1, 3 and 5](diagrams/Neve31102scan.pdf#page=1) · [AS-09 model provenance](09-ngspice-reference.md#simulator-and-model-provenance)
+The through-D deck is the EX/10 283 p. 2 TR4–TR6 NV section. Board R19 is present in all cases. The fixture retains EH10067 R31 (18 kΩ from S to U) and evaluates the open, 330 Ω and 120 Ω local T–V branches. It uses an ideal +15 V supply at N relative to V, 25 °C circuit temperature, and the same locally staged Fairchild-attributed 2N3904 card, with normalized SHA-256 `876a0c7b3bb96d862cf3e78f02a7e38dcf12a69ad56889e5f7c60f42a4379f8e`. BC184C remains the documented part. The transformer, BA284 and other surrounding circuitry are outside the experiment. [EX/10 283 p. 2](research/sources.md#neve-ba283) — source PDF p. 2 · [EH10067 pp. 1, 3 and 5](research/sources.md#neve-31102) — source PDF p. 1 · [AS-09 model provenance](09-ngspice-reference.md#simulator-and-model-provenance)
 
 | Measurement | Drive, termination and definition |
 | --- | --- |
@@ -72,7 +72,7 @@ Lower T shunt resistance lowers the audible-band input impedance magnitude. At P
 
 ## Capacitor alternatives
 
-Every alternative was run independently with each of the three T branches. The through-D values are 22 µF C12, 125 µF C13 and 400 µF C17. The changes below are the conflicting service-source values used as sensitivity cases. Their applicability to a fitted unit is unknown. [EX/10 283 pp. 2, 3 and 5](diagrams/0283-allvers.pdf) · [AS-04 revision conflicts](04-component-model.md#revision-conflicts)
+Every alternative was run independently with each of the three T branches. The through-D values are 22 µF C12, 125 µF C13 and 400 µF C17. The changes below are the conflicting service-source values used as sensitivity cases. Their applicability to a fitted unit is unknown. [EX/10 283 pp. 2, 3 and 5](research/sources.md#neve-ba283) · [AS-04 revision conflicts](04-component-model.md#revision-conflicts)
 
 Numbers are maximum absolute deviations from through-D over the indicated band and gain cases. Transfer columns take the larger deviation across P/G and P/U at each frequency. Impedance deltas show `20 log10(|Z_variant/Z_baseline|)` and the principal phase difference. Magnitude and phase maxima can occur at different frequencies.
 

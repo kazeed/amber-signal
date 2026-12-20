@@ -2,7 +2,7 @@
 
 [Component model and fixture](04-component-model.md) · [Living specification](CIRCUIT-MODEL.md)
 
-The circuit is the TR4–TR6 NV section of EX/10 283 with changes through D. The equations use the [14 nodes and component connections](04-component-model.md#nodes-and-board-connectivity) defined for that drawing. External feedback and gain connections are EH10067 R31 and the S1c branches. All voltage symbols are circuit variables unless assigned by a stated fixture. The examples below are symbolic and contain no measured operating points. [EX/10 283, p. 2, TR4–TR6](diagrams/0283-allvers.pdf#page=2) · [EH10067, pp. 1, 3 and 5, EK20149/R31](diagrams/Neve31102scan.pdf)
+The circuit is the TR4–TR6 NV section of EX/10 283 with changes through D. The equations use the [14 nodes and component connections](04-component-model.md#nodes-and-board-connectivity) defined for that drawing. External feedback and gain connections are EH10067 R31 and the S1c branches. All voltage symbols are circuit variables unless assigned by a stated fixture. The examples below are symbolic and contain no measured operating points. [EX/10 283, p. 2, TR4–TR6](research/sources.md#neve-ba283) — source PDF p. 2 · [EH10067, pp. 1, 3 and 5, EK20149/R31](research/sources.md#neve-31102)
 
 ## Circuit laws and orientation
 
@@ -16,7 +16,7 @@ $$
 +C_{12}\frac{d v_{NFILT}}{dt}=0.
 $$
 
-For an ideal linear capacitor, $q=Cv_{ab}$ and $i_{a\to b}=d q/dt=C\,d v_{ab}/dt$. For instance, current from `B4` toward `U` through C8 is $C_8\,d(v_{B4}-v_U)/dt$. This direction agrees with the drawn positive terminal. Polarity is an operating constraint to inspect. The ideal equation gives neither leakage nor reverse-bias behaviour. [EX/10 283 p. 2, R11/R12/C12, C8](diagrams/0283-allvers.pdf#page=2)
+For an ideal linear capacitor, $q=Cv_{ab}$ and $i_{a\to b}=d q/dt=C\,d v_{ab}/dt$. For instance, current from `B4` toward `U` through C8 is $C_8\,d(v_{B4}-v_U)/dt$. This direction agrees with the drawn positive terminal. Polarity is an operating constraint to inspect. The ideal equation gives neither leakage nor reverse-bias behaviour. [EX/10 283 p. 2, R11/R12/C12, C8](research/sources.md#neve-ba283) — source PDF p. 2
 
 A general node row includes passive branches and terminal currents from nonlinear devices. At `E4`, with the TR4 emitter current $i_{E4}$ signed **into** the transistor, the row is
 
@@ -27,7 +27,7 @@ $$
 +i_{E4}=0.
 $$
 
-R17 links the final emitter back to TR4's emitter. C17 permits the external gain branch at T to modify the AC emitter impedance. Another loop takes the TR5 emitter signal through C14, EH R31, and C8 back to the TR4 base. The drive source loads U, while R16 also loads S. Both loops are part of the node equations, so the 18 kΩ value alone determines no closed-loop gain. [EX/10 283 p. 2, R16–R19, C8/C10/C14/C17](diagrams/0283-allvers.pdf#page=2) · [EH10067 p. 1, R31 and U/S/T](diagrams/Neve31102scan.pdf#page=1)
+R17 links the final emitter back to TR4's emitter. C17 permits the external gain branch at T to modify the AC emitter impedance. Another loop takes the TR5 emitter signal through C14, EH R31, and C8 back to the TR4 base. The drive source loads U, while R16 also loads S. Both loops are part of the node equations, so the 18 kΩ value alone determines no closed-loop gain. [EX/10 283 p. 2, R16–R19, C8/C10/C14/C17](research/sources.md#neve-ba283) — source PDF p. 2 · [EH10067 p. 1, R31 and U/S/T](research/sources.md#neve-31102) — source PDF p. 1
 
 ## Nonlinear transistor currents
 
@@ -45,11 +45,11 @@ $$
 
 $I_{ES}$ and $I_{CS}$ are the junction scale currents and $\alpha_F,\alpha_R$ are the transport factors. The reciprocal ideal model has $\alpha_F I_{ES}=\alpha_R I_{CS}$. Forward active operation has a forward-biased BE junction and a reverse-biased BC junction. When reverse leakage is negligible and the forward current dominates, $i_C\approx I_S(e^{v_{BE}/V_\theta}-1)$ with $I_S=\alpha_F I_{ES}$, and $i_B\approx i_C/\beta_F$ with $\beta_F=\alpha_F/(1-\alpha_F)$. Increasing base-emitter voltage increases current nonlinearly. Large excursions can forward-bias BC or cut off the forward current, so the forward-active approximation alone cannot predict onset or recovery of clipping.
 
-For TR4, $v_{BE}=v_{B4}-v_{E4}$ and $v_{BC}=v_{B4}-v_{C4\_B5}$. TR5 and TR6 use their own C/B/E nodes from the table. The framework is common to the devices, but fitted parameters and operating points can differ. The modified Gummel–Poon model in ngspice adds bias-dependent transport, output conductance, resistive voltage drops, junction charge and transit-time effects when the corresponding parameters are supplied. Junction charge contributes displacement currents as well as static transport currents. The equations above illustrate the current balance and exponential curvature. Their unnamed device parameters are symbolic. [EX/10 283 p. 2, TR4–TR6](diagrams/0283-allvers.pdf#page=2) · [ngspice 46 manual, sections 1.1.3 and 7.3.3](https://ngspice.sourceforge.io/docs/ngspice-46-manual.pdf#page=143)
+For TR4, $v_{BE}=v_{B4}-v_{E4}$ and $v_{BC}=v_{B4}-v_{C4\_B5}$. TR5 and TR6 use their own C/B/E nodes from the table. The framework is common to the devices, but fitted parameters and operating points can differ. The modified Gummel–Poon model in ngspice adds bias-dependent transport, output conductance, resistive voltage drops, junction charge and transit-time effects when the corresponding parameters are supplied. Junction charge contributes displacement currents as well as static transport currents. The equations above illustrate the current balance and exponential curvature. Their unnamed device parameters are symbolic. [EX/10 283 p. 2, TR4–TR6](research/sources.md#neve-ba283) — source PDF p. 2 · [ngspice 46 manual, sections 1.1.3 and 7.3.3](https://ngspice.sourceforge.io/docs/ngspice-46-manual.pdf#page=143)
 
 ## DC operating point and symbolic TR4 example
 
-At steady DC, all ideal capacitors carry zero current. R11/R12 then act as series feed resistors from N to `C4_B5`. R13 feeds `C5_B6`. The collector nodes also drive the next transistor's base, so collector resistor current includes the next base current. R17, R18 and R10/R14/R15 remain in the bias network. For example, the current balance at `C4_B5` is $(v_{C4\_B5}-v_N)/(R_{11}+R_{12})+i_{C4}+i_{B5}=0$. C8, C14, C15 and C17 isolate the internal DC solution from the input, external S–U loop, output load and T switch branch in this idealization. A DC solution is a joint solution for all node voltages and terminal currents. [EX/10 283 p. 2, C8/C12/C14/C15/C17, R10–R15/R17/R18](diagrams/0283-allvers.pdf#page=2)
+At steady DC, all ideal capacitors carry zero current. R11/R12 then act as series feed resistors from N to `C4_B5`. R13 feeds `C5_B6`. The collector nodes also drive the next transistor's base, so collector resistor current includes the next base current. R17, R18 and R10/R14/R15 remain in the bias network. For example, the current balance at `C4_B5` is $(v_{C4\_B5}-v_N)/(R_{11}+R_{12})+i_{C4}+i_{B5}=0$. C8, C14, C15 and C17 isolate the internal DC solution from the input, external S–U loop, output load and T switch branch in this idealization. A DC solution is a joint solution for all node voltages and terminal currents. [EX/10 283 p. 2, C8/C12/C14/C15/C17, R10–R15/R17/R18](research/sources.md#neve-ba283) — source PDF p. 2
 
 To isolate the role of the DC bias path at TR4, temporarily hold $v_{E5}$ and $v_{E4}$ at symbolic trial values. The rest of the circuit sets them in the coupled solve. KCL at `B4` and `BIAS` gives
 
@@ -78,7 +78,7 @@ e^{(v_{B4}-v_{E4})/V_\theta}.
 \end{aligned}
 $$
 
-Solving $F_b=0$ gives the conditional base voltage. The update $v_{B4}^{(k+1)}=v_{B4}^{(k)}-F_b/F'_b$ applies with the held trial voltages. $F'_b$ has units A/V. In the actual circuit $v_{E5}$ and $v_{E4}$ are also unknowns, and their partial derivatives are part of the circuit Jacobian. C13 loads `BIAS` at AC even though its DC current vanishes, so the DC reduction alone is inadequate for a frequency-response calculation. [EX/10 283 p. 2, TR4/TR5 and R10/R14/R15/C13](diagrams/0283-allvers.pdf#page=2)
+Solving $F_b=0$ gives the conditional base voltage. The update $v_{B4}^{(k+1)}=v_{B4}^{(k)}-F_b/F'_b$ applies with the held trial voltages. $F'_b$ has units A/V. In the actual circuit $v_{E5}$ and $v_{E4}$ are also unknowns, and their partial derivatives are part of the circuit Jacobian. C13 loads `BIAS` at AC even though its DC current vanishes, so the DC reduction alone is inadequate for a frequency-response calculation. [EX/10 283 p. 2, TR4/TR5 and R10/R14/R15/C13](research/sources.md#neve-ba283) — source PDF p. 2
 
 ## Small-signal linearization and symbolic gain branch
 
@@ -91,7 +91,7 @@ Y_T(s)=\frac{1}{1/(sC_{17})+R_\star}
       =\frac{sC_{17}}{1+sC_{17}R_\star}.
 $$
 
-This tends to zero at DC and to $1/R_\star$ at high frequency. Reducing the selected resistance increases the high-frequency shunt admittance of **this branch**. That is a connectivity and limiting-case test independent of the transistor model. The same emitter node also sees R18, R17 to a moving `E6`, C10 to `B4`, and TR4. The complete response therefore has more than this branch's single time constant, and a branch comparison alone gives no proof of the assembled amplifier's gain ordering at all frequencies. [EX/10 283 p. 2, R17–R19/C10/C17](diagrams/0283-allvers.pdf#page=2) · [EH10067 pp. 1, 3 and 5, R11/R16/S1c](diagrams/Neve31102scan.pdf)
+This tends to zero at DC and to $1/R_\star$ at high frequency. Reducing the selected resistance increases the high-frequency shunt admittance of **this branch**. That is a connectivity and limiting-case test independent of the transistor model. The same emitter node also sees R18, R17 to a moving `E6`, C10 to `B4`, and TR4. The complete response therefore has more than this branch's single time constant, and a branch comparison alone gives no proof of the assembled amplifier's gain ordering at all frequencies. [EX/10 283 p. 2, R17–R19/C10/C17](research/sources.md#neve-ba283) — source PDF p. 2 · [EH10067 pp. 1, 3 and 5, R11/R16/S1c](research/sources.md#neve-31102)
 
 ## Circuit Jacobian and transient solution
 

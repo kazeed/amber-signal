@@ -72,3 +72,7 @@ vcpkg_installed/
 # test output & cache
 Testing/
 .cache/
+
+# Third-party historical audio engineering materials.
+# Local research only; redistribution rights unverified.
+/doc/research/private/
