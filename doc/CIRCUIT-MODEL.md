@@ -4,18 +4,18 @@
 
 | Original evidence | What it establishes |
 | --- | --- |
-| [Neve31102scan.pdf, EH10067](diagrams/Neve31102scan.pdf) | Module wiring attributed to the 31102. Five overlapping scans, with issues 1–5 visible on p. 4 and issue 5 dated 1 February 1978. The perimeter and title block are incomplete. |
-| [0283-allvers.pdf, EX/10 283](diagrams/0283-allvers.pdf#page=2) | BA283 AM and AV circuits on p. 2, dated 15 November 1971, with changes through D (23 November 1972). The AV/AVA, AM/AMA and NV service sheets on pp. 3–5 include alternate parts. |
-| [0284_preamp_2x_EQ_amp_EX10284+doc.pdf, EX/10,284](diagrams/0284_preamp_2x_EQ_amp_EX10284+doc.pdf#page=2) | BA284 topology on p. 2, dated 15 November 1971, with changes through C (15 November 1972). The service sheet and parts list are on p. 1. |
+| [Neve31102scan.pdf, EH10067](research/sources.md#neve-31102) | Module wiring attributed to the 31102. Five overlapping scans, with issues 1–5 visible on p. 4 and issue 5 dated 1 February 1978. The perimeter and title block are incomplete. |
+| [0283-allvers.pdf, EX/10 283](research/sources.md#neve-ba283) — source PDF p. 2 | BA283 AM and AV circuits on p. 2, dated 15 November 1971, with changes through D (23 November 1972). The AV/AVA, AM/AMA and NV service sheets on pp. 3–5 include alternate parts. |
+| [0284_preamp_2x_EQ_amp_EX10284+doc.pdf, EX/10,284](research/sources.md#neve-ba284) — source PDF p. 2 | BA284 topology on p. 2, dated 15 November 1971, with changes through C (15 November 1972). The service sheet and parts list are on p. 1. |
 
 Use the original schematics as primary evidence. The [AS-01 source inventory](01-source-inventory.md) records provenance and page contents. The [AS-01 source gaps](01-source-gaps.md) record limits and discrepancies. **Documented** refers to what a source actually shows. **Conflicting** marks incompatible source entries. **Assumed** marks a hypothetical modelling choice. **Unknown** marks missing or inconclusive evidence. A drawing issue alone does not establish a fitted assembly revision.
 
 ## Documented topology and boundaries
 
-- **Mic.** Module A/B feed TF10015 pins 7/8. EH shows secondary windings 1–3 and 2–4, with dots at 7, 1 and 2. Straps join 1 + 2 as hot and 3 + 4 as return. Pin 6 is marked earth. EH C1 (1 nF) in series with R87 (2.2 kΩ) shunts the parallel secondary. EK20149 routes the upper sensitivity group through the BA284 mic amplifier ahead of BA283/AV NV. Lower rows bypass the BA284 mic section. BA283/AV P goes to module D, MIC PRE EQ O/P. [EH10067 pp. 1, 3 and 5, TF10015, S1 and D](diagrams/Neve31102scan.pdf#page=1)
-- **Line and EQ.** Module M enters a cropped line block. Its visible K branch feeds the EQ network and the alternate S3 contact. EH documents external connections to BA205, BA211/A, BA182/A and BA194/A. The card internals, full switch schedules, R72 crossing, and any D-to-M console connection remain **unknown**. [EH10067 pp. 1–5, M, S3–S8 and filter cards](diagrams/Neve31102scan.pdf)
-- **Output.** BA283/AV AM takes signal at board L and drives T3 LO1166 through B/M. S9 reverses secondary polarity. The S3-to-L join, F lead destination, and final output and shield termination remain **unknown** at the right crop. Neve published nominal LO1166-family winding configurations. Fitted winding parameters, actual loads and bias conditions are **unknown**. [EH10067 p. 2, BA283/AV, T3 and S9](diagrams/Neve31102scan.pdf#page=2)
-- **Supply and return.** The documented branches are EH R74/C2 to the shared preamp N rail, R75/C11 to BA284 EQ D/L, and R78/C14/C15 to BA283/AV M and the LO1166 primary supply. The B− bonds shown on EH establish local references. Actual supply voltage, ripple, impedance and complete chassis/console bonding are **unknown**. [EH10067 pp. 1–2 and 4, B+/B− and supply branches](diagrams/Neve31102scan.pdf#page=2)
+- **Mic.** Module A/B feed TF10015 pins 7/8. EH shows secondary windings 1–3 and 2–4, with dots at 7, 1 and 2. Straps join 1 + 2 as hot and 3 + 4 as return. Pin 6 is marked earth. EH C1 (1 nF) in series with R87 (2.2 kΩ) shunts the parallel secondary. EK20149 routes the upper sensitivity group through the BA284 mic amplifier ahead of BA283/AV NV. Lower rows bypass the BA284 mic section. BA283/AV P goes to module D, MIC PRE EQ O/P. [EH10067 pp. 1, 3 and 5, TF10015, S1 and D](research/sources.md#neve-31102) — source PDF p. 1
+- **Line and EQ.** Module M enters a cropped line block. Its visible K branch feeds the EQ network and the alternate S3 contact. EH documents external connections to BA205, BA211/A, BA182/A and BA194/A. The card internals, full switch schedules, R72 crossing, and any D-to-M console connection remain **unknown**. [EH10067 pp. 1–5, M, S3–S8 and filter cards](research/sources.md#neve-31102)
+- **Output.** BA283/AV AM takes signal at board L and drives T3 LO1166 through B/M. S9 reverses secondary polarity. The S3-to-L join, F lead destination, and final output and shield termination remain **unknown** at the right crop. Neve published nominal LO1166-family winding configurations. Fitted winding parameters, actual loads and bias conditions are **unknown**. [EH10067 p. 2, BA283/AV, T3 and S9](research/sources.md#neve-31102) — source PDF p. 2
+- **Supply and return.** The documented branches are EH R74/C2 to the shared preamp N rail, R75/C11 to BA284 EQ D/L, and R78/C14/C15 to BA283/AV M and the LO1166 primary supply. The B− bonds shown on EH establish local references. Actual supply voltage, ripple, impedance and complete chassis/console bonding are **unknown**. [EH10067 pp. 1–2 and 4, B+/B− and supply branches](research/sources.md#neve-31102) — source PDF p. 2
 
 See the [AS-02 signal trace and evidence matrix](02-signal-path.md) and its [block diagrams](diagrams/31102-signal-path.md).
 
@@ -29,7 +29,7 @@ See the [AS-02 signal trace and evidence matrix](02-signal-path.md) and its [blo
 | BA284 second EQ | T7–T9, K → M, L/H supply | Active section around BA211/A. M reaches the S7 high-pass interface through R72. Core schematic available. Integrated response unknown. |
 | BA283/AV AM | TR1–TR3, L → B/F, K gain, M/J supply, A bias option | Drives LO1166 at B/M. Transistor schematic available. The fitted transformer load and operating point are unknown. |
 
-[EH10067 pp. 1–2 and 4–5, board pins](diagrams/Neve31102scan.pdf) · [EX/10 283 p. 2, TR1–TR6](diagrams/0283-allvers.pdf#page=2) · [EX/10,284 p. 2, T1–T9](diagrams/0284_preamp_2x_EQ_amp_EX10284+doc.pdf#page=2) · [AS-03 terminal map and component matrix](03-amplifier-board-analysis.md)
+[EH10067 pp. 1–2 and 4–5, board pins](research/sources.md#neve-31102) · [EX/10 283 p. 2, TR1–TR6](research/sources.md#neve-ba283) — source PDF p. 2 · [EX/10,284 p. 2, T1–T9](research/sources.md#neve-ba284) — source PDF p. 2 · [AS-03 terminal map and component matrix](03-amplifier-board-analysis.md)
 
 ## Current milestone and next dependency
 

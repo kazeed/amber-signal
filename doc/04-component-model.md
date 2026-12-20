@@ -4,7 +4,7 @@
 
 ## Documentary baseline and boundary
 
-The baseline is the NV section of [0283-allvers.pdf, p. 2, EX/10 283](diagrams/0283-allvers.pdf#page=2), dated 15 November 1971, with changes through D (23 November 1972). The inventory ends at the NV connector pins and separately identifies the applicable external wiring in [Neve31102scan.pdf, EH10067](diagrams/Neve31102scan.pdf). Board values and documented module wiring support an exploratory electrical model. A serial-identified fitted assembly and measured boundary conditions are still needed to claim hardware fidelity. PDF pages are counted from 1. Board references are unprefixed. **EH** marks module components.
+The baseline is the NV section of [0283-allvers.pdf, p. 2, EX/10 283](research/sources.md#neve-ba283) — source PDF p. 2, dated 15 November 1971, with changes through D (23 November 1972). The inventory ends at the NV connector pins and separately identifies the applicable external wiring in [Neve31102scan.pdf, EH10067](research/sources.md#neve-31102). Board values and documented module wiring support an exploratory electrical model. A serial-identified fitted assembly and measured boundary conditions are still needed to claim hardware fidelity. PDF pages are counted from 1. Board references are unprefixed. **EH** marks module components.
 
 | Evidence class | Meaning in this specification |
 | --- | --- |
@@ -62,7 +62,7 @@ Node names for internal junctions are editorial. Each table row identifies all o
 | C16 | `E6` ↔ `V` | 1000 pF | AV p. 2 C16, documented. |
 | C17 | `E4` (+) ↔ `T` (−) | 400 µF / 4 V | AV p. 2 C17, documented baseline. Conflicting value below. |
 
-AV is [0283-allvers.pdf](diagrams/0283-allvers.pdf). The NV p. 5 list specifies nominal 2% for R9–R20. Its applicability to fitted AV resistors remains unknown. Capacitor tolerance, ESR, leakage, dielectric/ageing behaviour where unspecified, parasitic wiring values, and actual transistor parameters are unknown. Treat the resistors and capacitors as ideal at nominal values for the first exploratory run. That idealization is assumed. The voltage markings remain available when reviewing simulated capacitor stress and polarity. [AV p. 2, NV drawing](diagrams/0283-allvers.pdf#page=2) · [AV p. 5, NV parts list](diagrams/0283-allvers.pdf#page=5)
+AV is [0283-allvers.pdf](research/sources.md#neve-ba283). The NV p. 5 list specifies nominal 2% for R9–R20. Its applicability to fitted AV resistors remains unknown. Capacitor tolerance, ESR, leakage, dielectric/ageing behaviour where unspecified, parasitic wiring values, and actual transistor parameters are unknown. Treat the resistors and capacitors as ideal at nominal values for the first exploratory run. That idealization is assumed. The voltage markings remain available when reviewing simulated capacitor stress and polarity. [AV p. 2, NV drawing](research/sources.md#neve-ba283) — source PDF p. 2 · [AV p. 5, NV parts list](research/sources.md#neve-ba283) — source PDF p. 5
 
 ## EH10067 external networks
 
@@ -77,7 +77,7 @@ AV is [0283-allvers.pdf](diagrams/0283-allvers.pdf). The NV p. 5 list specifies 
 | Input boundary | S1b common feeds `U`. Incoming source is TF10015 through the sensitivity network, with the BA284 mic stage in the upper group. | Documented wiring. The effective U source impedance and available signal depend on the setting. TF10015 ratio, windings and core behaviour are unknown. EH pp. 1, 3, 5, TF10015 and EK20149. |
 | Output boundary | `P` wires to module D, MIC PRE EQ O/P. | Documented wire. D termination, cable capacitance and console routing to module M are unknown. EH p. 1, BA283/AV P and module D. |
 
-The full sensitivity ladder belongs to the upstream assembly, outside the local U-to-P fixture. The AM section and LO1166 are downstream of separate module wiring and do not load P by any connection documented on EX/10 283. [EH pp. 1–3 and 5, D, EK20149 and T3](diagrams/Neve31102scan.pdf) · [AV p. 2, NV and AM sections](diagrams/0283-allvers.pdf#page=2) · [AS-02 sensitivity network](02-signal-path.md#microphone-and-sensitivity-network)
+The full sensitivity ladder belongs to the upstream assembly, outside the local U-to-P fixture. The AM section and LO1166 are downstream of separate module wiring and do not load P by any connection documented on EX/10 283. [EH pp. 1–3 and 5, D, EK20149 and T3](research/sources.md#neve-31102) · [AV p. 2, NV and AM sections](research/sources.md#neve-ba283) — source PDF p. 2 · [AS-02 sensitivity network](02-signal-path.md#microphone-and-sensitivity-network)
 
 The board boundary and the first fixture are shown below. The ideal supply, generator and load are assumptions. The S–U and selectable T–V branches come from EH10067.
 
@@ -96,7 +96,7 @@ flowchart LR
     NV ---|Board return| V
 ```
 
-[EX/10 283 p. 2, U/P/S/T/N/V](diagrams/0283-allvers.pdf#page=2) · [EH10067 pp. 1, 3 and 5, R31 and S1c](diagrams/Neve31102scan.pdf)
+[EX/10 283 p. 2, U/P/S/T/N/V](research/sources.md#neve-ba283) — source PDF p. 2 · [EH10067 pp. 1, 3 and 5, R31 and S1c](research/sources.md#neve-31102)
 
 ## Revision conflicts
 
@@ -107,11 +107,11 @@ flowchart LR
 | C17 | 400 µF / 4 V | 400 µF / 4 V | 330 µF / 4 V | Conflicting gain-branch capacitance. |
 | External gain evidence | T–V is an external connection. | Gain-boost sketch uses connector E, F and N. The p. 2 internal diagram shows no E node. | T–V table has 18, 23, 28, 33, 43 and 48 dB, with open, 330, 56, 27, 15 and 8.2 Ω, respectively. | The p. 3 sketch cannot determine the EH gain wiring. The p. 5 sequence skips 38 dB despite the 5 dB wording and lacks the EH 120 Ω branch. Use EH to wire R31 and S1c. Actual gain requires the chosen boundary conditions. |
 
-Keep the schematic baseline and service-source alternatives as separate identified cases. To test sensitivity, change C12 alone to study the p. 3 difference, and C13/C17 separately and together to study the p. 5 differences. These experiments establish the effects of parameter changes under the fixture conditions. Fitted revision, actual capacitances and gain remain unknown. AM/BA284 conflicts are outside the NV component inventory and remain recorded in AS-03. [AV pp. 2–3 and 5](diagrams/0283-allvers.pdf) · [EH pp. 1, 3, 5, R31 and S1c](diagrams/Neve31102scan.pdf) · [AS-03 conflicts](03-amplifier-board-analysis.md#values-and-revisions-in-conflict)
+Keep the schematic baseline and service-source alternatives as separate identified cases. To test sensitivity, change C12 alone to study the p. 3 difference, and C13/C17 separately and together to study the p. 5 differences. These experiments establish the effects of parameter changes under the fixture conditions. Fitted revision, actual capacitances and gain remain unknown. AM/BA284 conflicts are outside the NV component inventory and remain recorded in AS-03. [AV pp. 2–3 and 5](research/sources.md#neve-ba283) · [EH pp. 1, 3, 5, R31 and S1c](research/sources.md#neve-31102) · [AS-03 conflicts](03-amplifier-board-analysis.md#values-and-revisions-in-conflict)
 
 ## BC184C model provenance
 
-TR4, TR5 and TR6 are all marked BC184C on EX/10 283 and on the AV/AVA and NV service lists. Manufacturer, production lot, matching, device spread and physical lead orientation on a fitted card remain unknown. The electrical C/B/E map above is the schematic assignment. Check the actual package and footprint before any hardware measurement. [AV p. 2, TR4–TR6](diagrams/0283-allvers.pdf#page=2) · [AV p. 3, AV/AVA parts list](diagrams/0283-allvers.pdf#page=3) · [AV p. 5, NV parts list](diagrams/0283-allvers.pdf#page=5)
+TR4, TR5 and TR6 are all marked BC184C on EX/10 283 and on the AV/AVA and NV service lists. Manufacturer, production lot, matching, device spread and physical lead orientation on a fitted card remain unknown. The electrical C/B/E map above is the schematic assignment. Check the actual package and footprint before any hardware measurement. [AV p. 2, TR4–TR6](research/sources.md#neve-ba283) — source PDF p. 2 · [AV p. 3, AV/AVA parts list](research/sources.md#neve-ba283) — source PDF p. 3 · [AV p. 5, NV parts list](research/sources.md#neve-ba283) — source PDF p. 5
 
 | Source class | Evidence and intended use |
 | --- | --- |

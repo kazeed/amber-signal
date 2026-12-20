@@ -21,7 +21,7 @@ flowchart LR
     D -.->|Console routing unresolved| M["Module M<br/>LINE I/P"]
 ```
 
-[EH10067 pp. 1, 3 and 5, TF10015, EK20149 and D](Neve31102scan.pdf#page=1) · [EX/10,284 p. 2, T1–T3](0284_preamp_2x_EQ_amp_EX10284+doc.pdf#page=2) · [EX/10 283 p. 2, TR4–TR6](0283-allvers.pdf#page=2)
+[EH10067 pp. 1, 3 and 5, TF10015, EK20149 and D](../research/sources.md#neve-31102) — source PDF p. 1 · [EX/10,284 p. 2, T1–T3](../research/sources.md#neve-ba284) — source PDF p. 2 · [EX/10 283 p. 2, TR4–TR6](../research/sources.md#neve-ba283) — source PDF p. 2
 
 ## Line feed, EQ and filters
 
@@ -46,7 +46,7 @@ flowchart TB
     Lower --> Select
 ```
 
-BA182/A is the high-pass card at S7, and BA194/A is the low-pass card at S4. The matrix records the unresolved R72 crossing at the S7b common run and the external component connections around each board. [EH10067 pp. 1–5, line feed, EQ and filters](Neve31102scan.pdf) · [EX/10,284 p. 2, T4–T9](0284_preamp_2x_EQ_amp_EX10284+doc.pdf#page=2)
+BA182/A is the high-pass card at S7, and BA194/A is the low-pass card at S4. The matrix records the unresolved R72 crossing at the S7b common run and the external component connections around each board. [EH10067 pp. 1–5, line feed, EQ and filters](../research/sources.md#neve-31102) · [EX/10,284 p. 2, T4–T9](../research/sources.md#neve-ba284) — source PDF p. 2
 
 ## Output amplifier and phase
 
@@ -61,4 +61,4 @@ flowchart LR
     Pair -.->|Connector and load unresolved| Out["External output"]
 ```
 
-[EH10067 p. 2, BA283/AV, T3 and S9](Neve31102scan.pdf#page=2) · [EX/10 283 pp. 2–4, AM stage and LO1166](0283-allvers.pdf#page=2)
+[EH10067 p. 2, BA283/AV, T3 and S9](../research/sources.md#neve-31102) — source PDF p. 2 · [EX/10 283 pp. 2–4, AM stage and LO1166](../research/sources.md#neve-ba283) — source PDF p. 2

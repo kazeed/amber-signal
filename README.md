@@ -8,7 +8,7 @@ The project is in early development. Its focus is classic preamplifiers. Compres
 
 ## First model — Neve 31102 microphone preamp
 
-The approved V1 boundary runs from microphone inputs A/B through the TF10015 input transformer and EK20149 sensitivity switching to the BA283/AV NV preamplifier and pre-EQ output at terminal D. The upper sensitivity group routes through the BA284 microphone amplifier before NV. The lower group bypasses the BA284 microphone amplifier. [Module schematic EH10067, pp. 1, 3 and 5](doc/diagrams/Neve31102scan.pdf) · [Approved V1 boundary](doc/05-scope-and-acceptance.md#approved-v1-boundary)
+The approved V1 boundary runs from microphone inputs A/B through the TF10015 input transformer and EK20149 sensitivity switching to the BA283/AV NV preamplifier and pre-EQ output at terminal D. The upper sensitivity group routes through the BA284 microphone amplifier before NV. The lower group bypasses the BA284 microphone amplifier. [Module schematic EH10067, pp. 1, 3 and 5](doc/research/sources.md#neve-31102) · [Approved V1 boundary](doc/05-scope-and-acceptance.md#approved-v1-boundary)
 
 The line input, EQ, filters, BA283/AV AM output amplifier, LO1166 output transformer and other channel circuitry are outside V1. A reproducible ngspice fixture covers the isolated BA283/AV NV stage using an exploratory transistor substitute. [Circuit model](doc/CIRCUIT-MODEL.md) · [ngspice reference](doc/09-ngspice-reference.md)
 
