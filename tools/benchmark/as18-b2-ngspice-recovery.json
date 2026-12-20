@@ -1,0 +1,188 @@
+{
+  "refined": {
+    "burst": {
+      "compression_db": -4.042080592423462,
+      "plateau_min_max_v": [
+        -5.2582882169717795,
+        6.399677602806047
+      ],
+      "plateau_spectrum": {
+        "pg_db_deg": [
+          22.506892602677322,
+          -0.20070971210754007
+        ],
+        "pu_db_deg": [
+          24.101888664706546,
+          0.06285394213571495
+        ],
+        "pg_complex": [
+          13.345718664880184,
+          -0.04675084850289317
+        ],
+        "h2_onward_dbc": [
+          -12.7322014495353,
+          -17.103204953573766,
+          -22.690623406852755,
+          -37.44232513962573,
+          -36.711994020791884,
+          -33.853620881746615,
+          -36.42094033533732,
+          -36.338739169288,
+          -52.70689249913063
+        ],
+        "thd_bandlimited_percent": 28.1856883033328
+      },
+      "recovery_ms_after_ramp": 422,
+      "final_gain_delta_db": 0.08734218535118143,
+      "final_p_dc_v": 0.04103416757014216
+    },
+    "board_charge": {
+      "C13": {
+        "peak_c": 1.8449513974258257e-05,
+        "final_c": -6.13801212228926e-08
+      },
+      "C17": {
+        "peak_c": 3.180424284717054e-05,
+        "final_c": 3.199486081475911e-07
+      }
+    },
+    "solver": {
+      "tran": {
+        "Total iterations": 2439161.0,
+        "Circuit Equations": 23.0,
+        "Circuit original non-zeroes": 88.0,
+        "Circuit fill-in non-zeroes": 16.0,
+        "Transient iterations": 2439152.0,
+        "Accepted timepoints": 1208252.0,
+        "Rejected timepoints": 6132.0,
+        "Total analysis time (seconds)": 3.793,
+        "Transient analysis time": 3.793
+      }
+    },
+    "source_error_v": 3.855154666998484e-06
+  },
+  "half-step": {
+    "burst": {
+      "compression_db": -4.042102540488904,
+      "plateau_min_max_v": [
+        -5.2582996060332885,
+        6.39967751760693
+      ],
+      "plateau_spectrum": {
+        "pg_db_deg": [
+          22.506870640839804,
+          -0.2006953886752793
+        ],
+        "pu_db_deg": [
+          24.101865373419006,
+          0.06287410251528178
+        ],
+        "pg_complex": [
+          13.345684932627549,
+          -0.046747393994030786
+        ],
+        "h2_onward_dbc": [
+          -12.732165438724303,
+          -17.103170938443345,
+          -22.690495331724104,
+          -37.44222402150062,
+          -36.71204009029631,
+          -33.8533232022325,
+          -36.42098800129774,
+          -36.33837833369013,
+          -52.708080623217064
+        ],
+        "thd_bandlimited_percent": 28.185830010495224
+      },
+      "recovery_ms_after_ramp": 422,
+      "final_gain_delta_db": 0.08734215454982262,
+      "final_p_dc_v": 0.04103431626948085
+    },
+    "board_charge": {
+      "C13": {
+        "peak_c": 1.8449642205812965e-05,
+        "final_c": -6.138086322460268e-08
+      },
+      "C17": {
+        "peak_c": 3.1804422588787865e-05,
+        "final_c": 3.1995099702282205e-07
+      }
+    },
+    "solver": {
+      "tran": {
+        "Total iterations": 4825730.0,
+        "Circuit Equations": 23.0,
+        "Circuit original non-zeroes": 88.0,
+        "Circuit fill-in non-zeroes": 16.0,
+        "Transient iterations": 4825721.0,
+        "Accepted timepoints": 2404909.0,
+        "Rejected timepoints": 4025.0,
+        "Total analysis time (seconds)": 7.597,
+        "Transient analysis time": 7.597
+      }
+    },
+    "source_error_v": 9.63696209221876e-07
+  },
+  "tight": {
+    "burst": {
+      "compression_db": -4.042050995218993,
+      "plateau_min_max_v": [
+        -5.258267465149056,
+        6.399677403854158
+      ],
+      "plateau_spectrum": {
+        "pg_db_deg": [
+          22.506920801629665,
+          -0.20080352953518446
+        ],
+        "pu_db_deg": [
+          24.101908406152685,
+          0.06283163316245556
+        ],
+        "pg_complex": [
+          13.345761915582276,
+          -0.046772852938592804
+        ],
+        "h2_onward_dbc": [
+          -12.732183705488783,
+          -17.10305434344175,
+          -22.690276340932023,
+          -37.44300783056956,
+          -36.71114763010106,
+          -33.853446937674214,
+          -36.41919392541902,
+          -36.33691512864985,
+          -52.70453075476457
+        ],
+        "thd_bandlimited_percent": 28.18596247541193
+      },
+      "recovery_ms_after_ramp": 422,
+      "final_gain_delta_db": 0.08734291598229306,
+      "final_p_dc_v": 0.04103399722446697
+    },
+    "board_charge": {
+      "C13": {
+        "peak_c": 1.844944605291818e-05,
+        "final_c": -6.137914846537918e-08
+      },
+      "C17": {
+        "peak_c": 3.180412051569164e-05,
+        "final_c": 3.199461531062653e-07
+      }
+    },
+    "solver": {
+      "tran": {
+        "Total iterations": 2506256.0,
+        "Circuit Equations": 23.0,
+        "Circuit original non-zeroes": 88.0,
+        "Circuit fill-in non-zeroes": 16.0,
+        "Transient iterations": 2506246.0,
+        "Accepted timepoints": 1225409.0,
+        "Rejected timepoints": 14000.0,
+        "Total analysis time (seconds)": 4.199,
+        "Transient analysis time": 4.199
+      }
+    },
+    "source_error_v": 3.85522406254335e-06
+  }
+}

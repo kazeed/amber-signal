@@ -1,0 +1,42 @@
+[
+  {
+    "environment": {
+      "schema": "amber-signal.nv-benchmark.v1",
+      "type": "environment",
+      "build": "Release",
+      "compiler": "GNU 11.4.0",
+      "platform": "Linux 6.18.58.1-microsoft-standard-WSL2 x86_64",
+      "os_release": "Ubuntu 22.04.1 LTS",
+      "cpu": "13th Gen Intel(R) Core(TM) i5-13600K",
+      "affinity": "8",
+      "logical_cpus": 20,
+      "thread_clock": "CLOCK_THREAD_CPUTIME_ID",
+      "wall_clock_period_ns": 1,
+      "ftz": false,
+      "daz": false
+    },
+    "cases": 627,
+    "sha256": "4cb02cd77cd6fae729782869d32bc4cc4f7467118035dc65e78e7db96f2cf7b1",
+    "repeats": 3
+  },
+  {
+    "environment": {
+      "schema": "amber-signal.nv-benchmark.v1",
+      "type": "environment",
+      "build": "Release",
+      "compiler": "Clang 14.0.0",
+      "platform": "Linux 6.18.58.1-microsoft-standard-WSL2 x86_64",
+      "os_release": "Ubuntu 22.04.1 LTS",
+      "cpu": "13th Gen Intel(R) Core(TM) i5-13600K",
+      "affinity": "10",
+      "logical_cpus": 20,
+      "thread_clock": "CLOCK_THREAD_CPUTIME_ID",
+      "wall_clock_period_ns": 1,
+      "ftz": false,
+      "daz": false
+    },
+    "cases": 627,
+    "sha256": "4cb02cd77cd6fae729782869d32bc4cc4f7467118035dc65e78e7db96f2cf7b1",
+    "repeats": 1
+  }
+]

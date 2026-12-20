@@ -493,22 +493,46 @@ double merit(const Evaluation& evaluation, const Vector& current_scale,
     return maximum;
 }
 
-#if defined(AMBER_NV_DIAGNOSTICS)
-double residual_energy(const Vector& residual) noexcept {
-    double energy{};
-    for (double current : residual) {
-        energy += current * current;
+// Fix the weights for one line search. A common residual scale bounds the
+// starting energy and avoids squaring currents in amperes near underflow.
+struct EnergySearch {
+    Vector weights{};
+    double scale{};
+
+    explicit EnergySearch(const Evaluation& trial, NvSearch search) noexcept
+        : scale(norm(trial.residual)) {
+        weights.fill(1);
+        if (search == NvSearch::balanced_armijo) {
+            // Cap the weight ratio across rows at 8. The acceptance norm still
+            // uses the original uncapped absolute and relative tolerances.
+            const double max_current = norm(trial.current_sum);
+            if (max_current > 0) {
+                for (std::size_t row = 0; row < nodes; ++row) {
+                    weights[row] = 1 / std::max(0.125, trial.current_sum[row] / max_current);
+                }
+            }
+        }
     }
-    return energy;
-}
-#endif
+
+    [[nodiscard]] double score(const Evaluation& evaluation) const noexcept {
+        double energy{};
+        for (std::size_t row = 0; row < nodes; ++row) {
+            if (!std::isfinite(evaluation.residual[row]) ||
+                !std::isfinite(evaluation.current_sum[row])) {
+                return std::numeric_limits<double>::infinity();
+            }
+            const double ratio = (evaluation.residual[row] / scale) * weights[row];
+            energy += ratio * ratio;
+        }
+        return energy;
+    }
+};
 
 NvStepReport solve(const Problem& problem, Vector& x, Evaluation& accepted,
                    const NvSolverOptions& options) noexcept {
     NvStepReport report;
     NV_DIAGNOSTIC(diagnostics::Timer timer{diagnostics::newton};)
     auto trial = evaluate(problem, x);
-    NV_DIAGNOSTIC(const bool energy_search = diagnostics::recorder.energy_search;)
     double scaled_residual = merit(trial, trial.current_sum, options);
     for (unsigned iteration = 0; iteration < options.max_iterations; ++iteration) {
         report.scaled_residual = scaled_residual;
@@ -548,6 +572,13 @@ NvStepReport solve(const Problem& problem, Vector& x, Evaluation& accepted,
             accepted = trial;
             return report;
         }
+        std::optional<EnergySearch> energy;
+        if (options.search != NvSearch::weighted_max) {
+            energy.emplace(trial, options.search);
+        }
+        const double initial_score = energy ? energy->score(trial) : scaled_residual;
+        // For a Newton direction, d(||W F||²)/dλ at zero is -2||W F||².
+        const double armijo = options.search == NvSearch::balanced_armijo ? 2e-4 : 0;
         double damping = 1;
         bool improved = false;
         NV_DIAGNOSTIC(diagnostics::Timer search_timer{diagnostics::backtracking};)
@@ -557,12 +588,11 @@ NvStepReport solve(const Problem& problem, Vector& x, Evaluation& accepted,
                 candidate[i] += damping * correction[i];
             }
             auto next = evaluate(problem, candidate);
-            const double score = merit(next, trial.current_sum, options);
-            bool descends = score < scaled_residual;
-            NV_DIAGNOSTIC(if (energy_search) {
-                descends = std::isfinite(score) &&
-                           residual_energy(next.residual) < residual_energy(trial.residual);
-            } diagnostics::record("candidate", damping, score, norm(next.residual), descends);
+            const double score =
+                energy ? energy->score(next) : merit(next, trial.current_sum, options);
+            const bool descends = score < initial_score * (1 - armijo * damping);
+            NV_DIAGNOSTIC(diagnostics::record("candidate", damping, score, norm(next.residual),
+                                              descends, initial_score);
                           diagnostics::vector("candidate_residual", next.residual);
                           diagnostics::vector("candidate_voltage", candidate);
                           diagnostics::vector("candidate_charge", next.charge);
@@ -590,11 +620,29 @@ NvStepReport solve(const Problem& problem, Vector& x, Evaluation& accepted,
     return report;
 }
 
+Problem step_problem(const NvState& state, const NvBias& bias, double drive, NvGain gain,
+                     double rate, const NvSolverOptions& options,
+                     const ChargeSensitivity& sensitivity) noexcept {
+    Problem problem{bias};
+    problem.previous = &state;
+    problem.sensitivity = &sensitivity;
+    problem.trapezoidal = options.integration == NvIntegration::trapezoidal &&
+                          state.accepted_gain == gain && !state.restart;
+    problem.alpha = (problem.trapezoidal ? 2 : 1) * rate;
+    problem.supply_v = 0;
+    problem.drive = drive;
+    problem.gain = gain;
+    return problem;
+}
+
 } // namespace
 
 bool valid_options(const NvSolverOptions& options) noexcept {
     const auto positive = [](double value) { return value > 0 && value <= 1; };
-    return options.max_iterations > 0 && options.max_iterations <= 32 &&
+    return (options.search == NvSearch::weighted_max ||
+            options.search == NvSearch::absolute_energy ||
+            options.search == NvSearch::balanced_armijo) &&
+           options.max_iterations > 0 && options.max_iterations <= 32 &&
            options.max_backtracks <= 12 && positive(options.current_absolute) &&
            positive(options.current_relative) && positive(options.voltage_absolute) &&
            positive(options.voltage_relative) &&
@@ -665,15 +713,7 @@ NvStepReport advance(NvState& state, const NvBias& bias, double drive, NvGain ga
                       diagnostics::record("bias", device.be, device.bc, device.collector,
                                           device.base, device.qbe, device.qbc);
                   })
-    Problem problem{bias};
-    problem.previous = &state;
-    problem.sensitivity = &sensitivity;
-    problem.trapezoidal = options.integration == NvIntegration::trapezoidal &&
-                          state.accepted_gain == gain && !state.restart;
-    problem.alpha = (problem.trapezoidal ? 2 : 1) * rate;
-    problem.supply_v = 0;
-    problem.drive = drive;
-    problem.gain = gain;
+    const auto problem = step_problem(state, bias, drive, gain, rate, options, sensitivity);
     Vector candidate = state.voltage;
     Evaluation accepted;
     const auto report = solve(problem, candidate, accepted, options);
@@ -685,13 +725,13 @@ NvStepReport advance(NvState& state, const NvBias& bias, double drive, NvGain ga
         // Leave the default render, output and history from this step intact.
         Vector seed = state.voltage;
         Evaluation retried;
-        log.energy_search = true;
+        auto retry_options = options;
+        retry_options.search = NvSearch::absolute_energy;
         diagnostics::record("retry");
-        const auto retry = solve(problem, seed, retried, options);
+        const auto retry = solve(problem, seed, retried, retry_options);
         diagnostics::record("retry_result", static_cast<int>(retry.status), retry.solves,
                             retry.backtracks, retry.scaled_residual, retry.max_residual_a);
         diagnostics::vector("retry_voltage", seed);
-        log.energy_search = false;
     }
     log.trace = false;
 #endif
@@ -706,6 +746,37 @@ NvStepReport advance(NvState& state, const NvBias& bias, double drive, NvGain ga
     }
     state.report = report;
     return report;
+}
+
+NvStepAudit audit_step(const NvState& prior, const NvState& accepted, const NvBias& bias,
+                       double drive, NvGain gain, double rate, const NvSolverOptions& options,
+                       const ChargeSensitivity& sensitivity) noexcept {
+    const auto problem = step_problem(prior, bias, drive, gain, rate, options, sensitivity);
+    const auto result = evaluate(problem, accepted.voltage);
+    NvStepAudit audit{merit(result, result.current_sum, options), 0,
+                      accepted.charge == result.charge &&
+                          accepted.charge_current == result.charge_current &&
+                          accepted.accepted_gain == gain && !accepted.restart};
+    if (norm(result.residual) == 0) {
+        return audit;
+    }
+    Vector rhs{};
+    for (std::size_t row = 0; row < nodes; ++row) {
+        rhs[row] = -result.residual[row];
+    }
+    NvStepReport diagnostics;
+    Vector correction{};
+    if (!solve_linear(jacobian(problem, result), rhs, correction, diagnostics)) {
+        audit.scaled_correction = std::numeric_limits<double>::infinity();
+        return audit;
+    }
+    for (std::size_t row = 0; row < nodes; ++row) {
+        const double bound =
+            options.voltage_absolute + options.voltage_relative * std::abs(accepted.voltage[row]);
+        audit.scaled_correction =
+            std::max(audit.scaled_correction, std::abs(correction[row]) / bound);
+    }
+    return audit;
 }
 
 } // namespace amber_signal::dsp::nv_detail
