@@ -1,4 +1,5 @@
 #include "amber_signal/dsp/nv_nonlinear.hpp"
+#include "amber_signal/dsp/nv_oversampling.hpp"
 
 #include <algorithm>
 #include <array>
@@ -88,7 +89,9 @@ enum class Signal {
     stress,
     failure,
     edge,
-    sustained_failure
+    sustained_failure,
+    multitone,
+    high_sine
 };
 
 struct Stimulus {
@@ -111,6 +114,8 @@ constexpr std::array stimuli{
     Stimulus{"failure", 100e-6, 1000, 0.05},
     Stimulus{"edge", 0.02, 0, 0.05},
     Stimulus{"sustained_failure", 100e-6, 1000, 0.05},
+    Stimulus{"multitone", 0.20, 0, 0.25},
+    Stimulus{"high_sine", 100e-6, 18000, 0.1},
 };
 
 struct Config {
@@ -271,6 +276,13 @@ double value_at(const Config& c, std::size_t frame) {
                frame < static_cast<std::size_t>(c.rate / 500 + 3)) {
         return std::numeric_limits<double>::max();
     }
+    if (c.signal == Signal::multitone) {
+        return peak *
+               (std::sin(2 * std::numbers::pi * 3000 * t) +
+                std::sin(2 * std::numbers::pi * 9000 * t) +
+                std::sin(2 * std::numbers::pi * 17000 * t)) /
+               3;
+    }
     return peak * std::sin(2 * std::numbers::pi * spec.hz * t);
 }
 
@@ -282,12 +294,15 @@ struct Block {
 };
 
 struct Workload {
-    explicit Workload(const Config& c)
-        : input(static_cast<std::size_t>(
-              std::llround(c.rate * (c.seconds > 0 ? c.seconds : stimulus(c.signal).seconds)))) {
+    explicit Workload(std::size_t frames) : input(frames) {
         for (auto& plane : output) {
-            plane.resize(input.size());
+            plane.resize(frames);
         }
+    }
+
+    explicit Workload(const Config& c)
+        : Workload(static_cast<std::size_t>(
+              std::llround(c.rate * (c.seconds > 0 ? c.seconds : stimulus(c.signal).seconds)))) {
         for (std::size_t i = 0; i < input.size(); ++i) {
             input[i] = value_at(c, i);
         }
@@ -323,7 +338,7 @@ struct Workload {
     std::vector<NvGainEvent> events;
 };
 
-void prepare(NvNonlinearProcessor& engine, const Config& c) {
+template <class Processor> void prepare(Processor& engine, const Config& c) {
     NvSolverOptions options;
     options.integration = c.method;
     options.search = c.search;
@@ -338,8 +353,8 @@ void prepare(NvNonlinearProcessor& engine, const Config& c) {
     }
 }
 
-NvProcessResult process(NvNonlinearProcessor& processor, const Block& block,
-                        std::size_t channels) noexcept {
+template <class Processor>
+NvProcessResult process(Processor& processor, const Block& block, std::size_t channels) noexcept {
     return processor.process(std::span{block.in}.first(channels),
                              std::span{block.out}.first(channels), block.events);
 }
@@ -503,11 +518,18 @@ struct Timing {
     std::optional<double> thread;
 };
 
-void report(const Config& c, const Workload& work, const Diagnostics& diag,
-            const std::vector<Timing>& times, std::uint64_t digest, bool repeats_match) {
+void report(const Config& c, const Workload& work, const Diagnostics* diagnostics,
+            const std::vector<Timing>& times, std::uint64_t digest, bool repeats_match,
+            std::string_view path = {}, std::size_t solver_ratio = 1) {
     const double duration = static_cast<double>(work.input.size()) / c.rate;
     std::cout << "{\"type\":\"case\",\"signal\":";
     write_json_string(stimulus(c.signal).name);
+    if (!path.empty()) {
+        std::cout << ",\"path\":";
+        write_json_string(path);
+        std::cout << ",\"internal_rate_hz\":"
+                  << static_cast<double>(c.rate) * static_cast<double>(solver_ratio);
+    }
     std::cout << ",\"rate_hz\":" << c.rate << ",\"channels\":" << c.channels
               << ",\"block_frames\":" << c.block << ",\"frames\":" << work.input.size()
               << ",\"repeats\":" << c.repeats << ",\"seconds_per_render\":" << duration
@@ -591,7 +613,12 @@ void report(const Config& c, const Workload& work, const Diagnostics& diag,
         std::cout << std::accumulate(cpu_runs.begin(), cpu_runs.end(), 0.0) / played;
     }
 
-    const auto samples = work.input.size() * c.channels;
+    if (diagnostics == nullptr) {
+        std::cout << ",\"render_status\":\"filter_only\"}\n";
+        return;
+    }
+    const auto& diag = *diagnostics;
+    const auto samples = work.input.size() * c.channels * solver_ratio;
     const auto effort_quantile = [samples](const auto& histogram, std::size_t percent) {
         const auto rank = (samples * percent + 99) / 100;
         std::size_t total{};
@@ -653,8 +680,8 @@ void report(const Config& c, const Workload& work, const Diagnostics& diag,
         if (i != 0) {
             std::cout << ',';
         }
-        std::cout << "{\"frame\":" << f.frame
-                  << ",\"seconds\":" << static_cast<double>(f.frame) / c.rate
+        std::cout << "{\"frame\":" << f.frame << ",\"seconds\":"
+                  << static_cast<double>(f.frame) / (c.rate * static_cast<double>(solver_ratio))
                   << ",\"channel\":" << f.channel << ",\"reason\":";
         write_json_string(status_names.at(static_cast<std::size_t>(f.reason)));
         std::cout << ",\"output_v\":" << f.output_v << ",\"accepted_u_v\":" << f.accepted_u_v
@@ -667,37 +694,39 @@ void report(const Config& c, const Workload& work, const Diagnostics& diag,
     std::cout << "}\n";
 }
 
-Diagnostics run(const Config& c, bool timed) {
-    Workload work(c);
-    // Exact stereo requires distinct input ranges because NV rejects cross-plane aliasing.
-    work.right = work.input;
+std::vector<Block> layout_for(Workload& workload, std::size_t frames_per_block) {
     std::vector<Block> layout;
     std::size_t offset{}, event{};
-    while (offset < work.input.size()) {
-        const auto count = std::min(c.block, work.input.size() - offset);
-        layout.push_back(work.slice(offset, count, event));
+    while (offset < workload.input.size()) {
+        const auto count = std::min(frames_per_block, workload.input.size() - offset);
+        layout.push_back(workload.slice(offset, count, event));
         offset += count;
     }
-    NvNonlinearProcessor engine;
-    prepare(engine, c);
-    event = 0;
-    const auto warmup =
-        work.slice(0, std::min(work.input.size(), static_cast<std::size_t>(c.rate / 100)), event);
-    verify_result(process(engine, warmup, c.channels));
+    return layout;
+}
+
+struct Measurement {
     std::vector<Timing> times;
-    times.reserve(c.repeats * layout.size());
     std::uint64_t digest{};
-    bool repeats_match = true;
-    std::size_t initial_failures{};
+    bool repeats_match{true};
+    std::size_t failures{};
+};
+
+template <class Reset, class Render>
+Measurement measure(const Config& c, const std::vector<Block>& layout, const Workload& output,
+                    bool timed, Reset reset, Render render) {
+    Measurement measured;
+    auto& [times, digest, repeats_match, initial_failures] = measured;
+    times.reserve(c.repeats * layout.size());
     for (std::size_t repeat = 0; repeat < c.repeats; ++repeat) {
-        engine.reset();
+        reset();
         std::size_t failed{};
         for (std::size_t b = 0; b < layout.size(); ++b) {
             NvProcessResult result{NvStatus::ok};
             if (timed) {
                 const auto cpu_start = thread_seconds();
                 const auto wall_start = Clock::now();
-                result = process(engine, layout[b], c.channels);
+                result = render(b);
                 const auto wall_end = Clock::now();
                 const auto cpu_end = thread_seconds();
                 std::optional<double> cpu_elapsed;
@@ -707,30 +736,197 @@ Diagnostics run(const Config& c, bool timed) {
                 times.push_back({repeat, b, layout[b].frames,
                                  Seconds(wall_end - wall_start).count(), cpu_elapsed});
             } else {
-                result = process(engine, layout[b], c.channels);
+                result = render(b);
             }
             verify_result(result);
             failed += result.failed_steps;
         }
-        const auto current = fingerprint(work, c.channels);
+        const auto current = fingerprint(output, c.channels);
         if (repeat == 0) {
             digest = current;
             initial_failures = failed;
         }
         repeats_match &= digest == current && initial_failures == failed;
     }
-    const auto diag = diagnose(engine, c, work);
-    if (timed) {
-        report(c, work, diag, times, digest, repeats_match);
-    }
+    return measured;
+}
+
+void verify_replay(const Measurement& measured, const Diagnostics& diag) {
     const auto typed_failed =
         diag.statuses[1] + diag.statuses[2] + diag.statuses[3] + diag.statuses[4];
-    if (!repeats_match || diag.replay_mismatches != 0 || diag.allocs != 0 ||
-        typed_failed != diag.replay_failures || initial_failures != diag.replay_failures ||
+    if (!measured.repeats_match || diag.replay_mismatches != 0 || diag.allocs != 0 ||
+        typed_failed != diag.replay_failures || measured.failures != diag.replay_failures ||
         diag.held != diag.replay_failures || diag.non_finite_output != 0) {
         throw std::runtime_error("render, failure-policy or allocation invariant failed");
     }
+}
+
+void write_waveforms(std::string_view path, const Workload& host,
+                     const Workload* internal = nullptr) {
+    if (path.empty()) {
+        return;
+    }
+    std::ofstream file{std::string{path}};
+    file.exceptions(std::ios::failbit | std::ios::badbit);
+    file.imbue(std::locale::classic());
+    file << std::setprecision(17) << "g,p";
+    if (internal != nullptr) {
+        file << ",g_even,g_odd,p_even,p_odd";
+    }
+    file << '\n';
+    for (std::size_t n = 0; n < host.input.size(); ++n) {
+        file << host.input[n] << ',' << host.output[0][n];
+        if (internal != nullptr) {
+            file << ',' << internal->input[2 * n] << ',' << internal->input[2 * n + 1] << ','
+                 << internal->output[0][2 * n] << ',' << internal->output[0][2 * n + 1];
+        }
+        file << '\n';
+    }
+    file.flush();
+}
+
+Diagnostics run(const Config& c, bool timed, std::string_view dump = {}) {
+    Workload work(c);
+    // Exact stereo requires distinct input ranges because NV rejects cross-plane aliasing.
+    work.right = work.input;
+    const auto layout = layout_for(work, c.block);
+    NvNonlinearProcessor engine;
+    prepare(engine, c);
+    std::size_t event{};
+    const auto warmup =
+        work.slice(0, std::min(work.input.size(), static_cast<std::size_t>(c.rate / 100)), event);
+    verify_result(process(engine, warmup, c.channels));
+
+    const auto measured = measure(
+        c, layout, work, timed, [&] { engine.reset(); },
+        [&](std::size_t b) { return process(engine, layout[b], c.channels); });
+    const auto diag = diagnose(engine, c, work);
+    verify_replay(measured, diag);
+    if (timed) {
+        report(c, work, &diag, measured.times, measured.digest, measured.repeats_match);
+    }
+    write_waveforms(dump, work);
     return diag;
+}
+
+void run_oversampled(const Config& c, std::string_view dump) {
+    Workload host(c);
+    host.right = host.input;
+    const auto layout = layout_for(host, c.block);
+    research::NvOversampledProcessor chain;
+    prepare(chain, c);
+    std::size_t event{};
+    const auto warmup_frames = std::min(host.input.size(), static_cast<std::size_t>(c.rate / 100));
+    const auto warmup = host.slice(0, warmup_frames, event);
+    verify_result(process(chain, warmup, c.channels));
+    const auto full = measure(
+        c, layout, host, true, [&] { chain.reset(); },
+        [&](std::size_t b) { return process(chain, layout[b], c.channels); });
+
+    Workload high(2 * host.input.size());
+    research::detail::Interpolator2x up;
+    for (std::size_t n = 0; n < host.input.size(); ++n) {
+        const auto pair = up.push(host.input[n]);
+        high.input[2 * n] = pair[0];
+        high.input[2 * n + 1] = pair[1];
+    }
+    high.right = high.input;
+    for (const auto& change : host.events) {
+        const auto index =
+            2 * change.sample_offset + research::NvOversampledProcessor::interpolation_delay_ticks;
+        if (index < high.input.size()) {
+            high.events.push_back({index, change.gain});
+        }
+    }
+    auto high_config = c;
+    high_config.rate *= 2;
+    auto high_layout = layout_for(high, 2 * c.block);
+    for (auto& block : high_layout) {
+        // Count host frames in the deadline brackets for the 2x solver too.
+        block.frames /= 2;
+    }
+    NvNonlinearProcessor solver;
+    prepare(solver, high_config);
+    event = 0;
+    verify_result(process(solver, high.slice(0, 2 * warmup_frames, event), c.channels));
+    const auto circuit = measure(
+        c, high_layout, high, true, [&] { solver.reset(); },
+        [&](std::size_t b) { return process(solver, high_layout[b], c.channels); });
+    const auto diag = diagnose(solver, high_config, high);
+    verify_replay(circuit, diag);
+
+    // Independent one-host-frame partition replay of the wrapper, using the
+    // ordinary allocation hook only outside timed calls.
+    chain.reset();
+    event = 0;
+    std::size_t replay_failures{}, replay_mismatches{};
+    ordinary_allocations = 0;
+    for (std::size_t n = 0; n < host.input.size(); ++n) {
+        const Inputs in{std::span{host.input}.subspan(n, 1), std::span{host.right}.subspan(n, 1)};
+        std::array<double, 2> scratch{};
+        const Outputs out{std::span{scratch}.first(1), std::span{scratch}.last(1)};
+        NvGainEvent change{};
+        std::span<const NvGainEvent> events;
+        if (event < host.events.size() && host.events[event].sample_offset == n) {
+            change = {0, host.events[event++].gain};
+            events = std::span{&change, 1};
+        }
+        observe_allocations = true;
+        const auto result = chain.process(std::span{in}.first(c.channels),
+                                          std::span{out}.first(c.channels), events);
+        observe_allocations = false;
+        verify_result(result);
+        replay_failures += result.failed_steps;
+        for (std::size_t ch = 0; ch < c.channels; ++ch) {
+            replay_mismatches += std::bit_cast<std::uint64_t>(scratch[ch]) !=
+                                 std::bit_cast<std::uint64_t>(host.output[ch][n]);
+        }
+    }
+    if (!full.repeats_match || full.failures != diag.replay_failures ||
+        replay_failures != full.failures || replay_mismatches != 0 || ordinary_allocations != 0) {
+        throw std::runtime_error("oversampled partition, failure or allocation invariant failed");
+    }
+
+    Workload filtered(host.input.size());
+    std::array<research::detail::Interpolator2x, 2> interpolation{};
+    std::array<research::detail::Decimator2x, 2> decimation{};
+    std::size_t offset{};
+    std::array<std::vector<double>, 2> filter_input{std::vector<double>(high.input.size()),
+                                                    std::vector<double>(high.input.size())};
+    const auto filter_block = [&](std::size_t count) {
+        for (std::size_t ch = 0; ch < c.channels; ++ch) {
+            const auto& drive = ch == 0 ? host.input : host.right;
+            for (std::size_t n = offset; n < offset + count; ++n) {
+                const auto pair = interpolation[ch].push(drive[n]);
+                // Save interpolants for the exact comparison outside the timed interval.
+                filter_input[ch][2 * n] = pair[0];
+                filter_input[ch][2 * n + 1] = pair[1];
+            }
+            for (std::size_t n = offset; n < offset + count; ++n) {
+                filtered.output[ch][n] =
+                    decimation[ch].push({high.output[ch][2 * n], high.output[ch][2 * n + 1]});
+            }
+        }
+        offset += count;
+        return NvProcessResult{NvStatus::ok};
+    };
+    (void)filter_block(warmup_frames);
+    const auto filters = measure(
+        c, layout, filtered, true,
+        [&] {
+            offset = 0;
+            interpolation = {};
+            decimation = {};
+        },
+        [&](std::size_t b) { return filter_block(layout[b].frames); });
+    if (!filters.repeats_match || full.digest != filters.digest || filter_input[0] != high.input ||
+        (c.channels == 2 && filter_input[1] != high.right)) {
+        throw std::runtime_error("independent interpolation, solver and decimator replay differs");
+    }
+    report(c, host, &diag, full.times, full.digest, full.repeats_match, "2x", 2);
+    report(c, host, &diag, circuit.times, circuit.digest, circuit.repeats_match, "solver_2x", 2);
+    report(c, host, nullptr, filters.times, filters.digest, filters.repeats_match, "filters", 2);
+    write_waveforms(dump, host, &high);
 }
 
 void self_test() {
@@ -807,9 +1003,10 @@ void usage() {
                  "  --rate 44100|48000|88200|96000 --channels 1|2 --block FRAMES\n"
                  "  --signal "
                  "silence|subnormal|tiny|sine|moderate|saturation|burst|recovery|automation|stress|"
-                 "failure|edge|sustained_failure\n"
+                 "failure|edge|sustained_failure|multitone|high_sine\n"
                  "  --gain open|330|120 --method be|trap --seconds SECONDS --peak-v VOLTS\n"
-                 "  --tolerance-scale X --backtracks N --search weighted|energy|balanced\n";
+                 "  --tolerance-scale X --backtracks N --search weighted|energy|balanced\n"
+                 "  --oversampled (44.1/48 kHz) --dump PATH (left waveform CSV)\n";
 }
 
 } // namespace
@@ -826,6 +1023,8 @@ int main(int argc, char** argv) {
         Config c;
         bool all = false;
         bool has_case_arguments = false;
+        bool oversampled = false;
+        std::string_view dump;
         for (int i = 1; i < argc; ++i) {
             const std::string_view flag{argv[i]};
             if (flag == "--help") {
@@ -836,12 +1035,19 @@ int main(int argc, char** argv) {
                 all = true;
                 continue;
             }
+            if (flag == "--oversampled") {
+                oversampled = true;
+                has_case_arguments = true;
+                continue;
+            }
             if (++i == argc) {
                 throw std::invalid_argument("missing option value");
             }
             const std::string_view value{argv[i]};
             has_case_arguments |= flag != "--repeats" && flag != "--search";
-            if (flag == "--rate") {
+            if (flag == "--dump") {
+                dump = value;
+            } else if (flag == "--rate") {
                 c.rate = parse<int>(value);
             } else if (flag == "--channels") {
                 c.channels = parse<std::size_t>(value);
@@ -894,14 +1100,16 @@ int main(int argc, char** argv) {
             !(c.tolerance >= 0.001 && c.tolerance <= 100) || c.backtracks > 12 ||
             (c.peak_v && (c.signal == Signal::silence || c.signal == Signal::burst ||
                           c.signal == Signal::recovery || c.signal == Signal::failure)) ||
-            (all && has_case_arguments)) {
+            (all && has_case_arguments) || (oversampled && c.rate != 44100 && c.rate != 48000)) {
             throw std::invalid_argument("unsupported configuration (see --help)");
         }
         environment();
         if (all) {
             suite(c);
+        } else if (oversampled) {
+            run_oversampled(c, dump);
         } else {
-            run(c, true);
+            run(c, true, dump);
         }
         std::cout.flush();
     } catch (const std::exception& error) {
