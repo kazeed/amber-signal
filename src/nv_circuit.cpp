@@ -2,6 +2,12 @@
 
 #include "nv_processing_detail.hpp"
 
+#if defined(AMBER_NV_DIAGNOSTICS)
+#include "nv_diagnostics.hpp"
+#else
+#define NV_DIAGNOSTIC(...)
+#endif
+
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -182,6 +188,8 @@ struct DeviceValues {
 };
 
 DeviceValues junctions(double vbe, double vbc) noexcept {
+    NV_DIAGNOSTIC(diagnostics::Timer timer{diagnostics::junctions};
+                  diagnostics::record("junction", vbe, vbc);)
     if (!std::isfinite(vbe) || !std::isfinite(vbc) || vbc >= early_voltage) {
         const double nan = std::numeric_limits<double>::quiet_NaN();
         return {nan, nan, nan, nan};
@@ -213,6 +221,7 @@ void stamp_vector(Vector& vector, Node a, Node b, double value) noexcept {
 }
 
 void stamp_matrix(Matrix& matrix, Node a, Node b, Node from, Node to, double value) noexcept {
+    NV_DIAGNOSTIC(diagnostics::Timer timer{diagnostics::jacobian};)
     if (from < nodes) {
         if (a < nodes) {
             matrix[a][from] += value;
@@ -267,6 +276,7 @@ struct Evaluation {
 // Charge currents are oriented on branches and stamped in equal/opposite pairs.
 Evaluation evaluate(const Problem& problem, const Vector& x,
                     NvEquations* equations = nullptr) noexcept {
+    NV_DIAGNOSTIC(diagnostics::Timer timer{diagnostics::evaluation};)
     Evaluation result;
     const auto voltage = [&x, &problem](Node a, Node b) {
         return at(x, a, problem.supply_v, problem.drive) -
@@ -351,64 +361,76 @@ double norm(const Vector& x) noexcept {
 }
 
 bool solve_linear(Matrix matrix, Vector rhs, Vector& solution, NvStepReport& report) noexcept {
-    for (std::size_t row = 0; row < nodes; ++row) {
-        const double scale = norm(matrix[row]);
-        if (!(scale > 0) || !std::isfinite(scale)) {
-            return false;
-        }
-        for (double& value : matrix[row]) {
-            value /= scale;
-        }
-        rhs[row] /= scale;
-    }
     Vector column_scale{};
-    for (std::size_t column = 0; column < nodes; ++column) {
-        for (const auto& row : matrix) {
-            column_scale[column] = std::max(column_scale[column], std::abs(row[column]));
+    NV_DIAGNOSTIC(diagnostics::Timer linear_timer{diagnostics::linear}; {
+        diagnostics::Timer phase{diagnostics::equilibration};)
+    for (std::size_t row = 0; row < nodes; ++row) {
+            const double scale = norm(matrix[row]);
+            if (!(scale > 0) || !std::isfinite(scale)) {
+                return false;
+            }
+            for (double& value : matrix[row]) {
+                value /= scale;
+            }
+            rhs[row] /= scale;
         }
-        if (!(column_scale[column] > 0)) {
-            return false;
+        for (std::size_t column = 0; column < nodes; ++column) {
+            for (const auto& row : matrix) {
+                column_scale[column] = std::max(column_scale[column], std::abs(row[column]));
+            }
+            if (!(column_scale[column] > 0)) {
+                return false;
+            }
+            for (auto& row : matrix) {
+                row[column] /= column_scale[column];
+            }
         }
-        for (auto& row : matrix) {
-            row[column] /= column_scale[column];
-        }
-    }
 
+    NV_DIAGNOSTIC(
+    })
     const Matrix original = matrix;
     const Vector original_rhs = rhs;
+    NV_DIAGNOSTIC({
+        diagnostics::Timer phase{diagnostics::elimination};)
     for (std::size_t k = 0; k < nodes; ++k) {
-        std::size_t pivot = k;
-        for (std::size_t row = k + 1; row < nodes; ++row) {
-            if (std::abs(matrix[row][k]) > std::abs(matrix[pivot][k])) {
-                pivot = row;
+            std::size_t pivot = k;
+            for (std::size_t row = k + 1; row < nodes; ++row) {
+                if (std::abs(matrix[row][k]) > std::abs(matrix[pivot][k])) {
+                    pivot = row;
+                }
+            }
+            const double diagonal = matrix[pivot][k];
+            report.min_scaled_pivot = std::min(report.min_scaled_pivot, std::abs(diagonal));
+            if (!(std::abs(diagonal) > nodes * std::numeric_limits<double>::epsilon()) ||
+                !std::isfinite(diagonal)) {
+                return false;
+            }
+            std::swap(matrix[k], matrix[pivot]);
+            std::swap(rhs[k], rhs[pivot]);
+            for (std::size_t row = k + 1; row < nodes; ++row) {
+                const double factor = matrix[row][k] / diagonal;
+                for (std::size_t column = k + 1; column < nodes; ++column) {
+                    matrix[row][column] -= factor * matrix[k][column];
+                    report.pivot_growth =
+                        std::max(report.pivot_growth, std::abs(matrix[row][column]));
+                }
+                rhs[row] -= factor * rhs[k];
             }
         }
-        const double diagonal = matrix[pivot][k];
-        report.min_scaled_pivot = std::min(report.min_scaled_pivot, std::abs(diagonal));
-        if (!(std::abs(diagonal) > nodes * std::numeric_limits<double>::epsilon()) ||
-            !std::isfinite(diagonal)) {
-            return false;
-        }
-        std::swap(matrix[k], matrix[pivot]);
-        std::swap(rhs[k], rhs[pivot]);
-        for (std::size_t row = k + 1; row < nodes; ++row) {
-            const double factor = matrix[row][k] / diagonal;
-            for (std::size_t column = k + 1; column < nodes; ++column) {
-                matrix[row][column] -= factor * matrix[k][column];
-                report.pivot_growth = std::max(report.pivot_growth, std::abs(matrix[row][column]));
-            }
-            rhs[row] -= factor * rhs[k];
-        }
-    }
+    NV_DIAGNOSTIC(
+    } {
+        diagnostics::Timer phase{diagnostics::substitution};)
     for (std::size_t row = nodes; row-- > 0;) {
-        for (std::size_t column = row + 1; column < nodes; ++column) {
-            rhs[row] -= matrix[row][column] * solution[column];
+            for (std::size_t column = row + 1; column < nodes; ++column) {
+                rhs[row] -= matrix[row][column] * solution[column];
+            }
+            solution[row] = rhs[row] / matrix[row][row];
+            if (!std::isfinite(solution[row])) {
+                return false;
+            }
         }
-        solution[row] = rhs[row] / matrix[row][row];
-        if (!std::isfinite(solution[row])) {
-            return false;
-        }
-    }
+    NV_DIAGNOSTIC(
+    })
     double residual{};
     double operator_norm{};
     for (std::size_t row = 0; row < nodes; ++row) {
@@ -451,11 +473,16 @@ double merit(const Evaluation& evaluation, const Vector& current_scale,
 NvStepReport solve(const Problem& problem, Vector& x, Evaluation& accepted,
                    const NvSolverOptions& options) noexcept {
     NvStepReport report;
+    NV_DIAGNOSTIC(diagnostics::Timer timer{diagnostics::newton};)
     auto trial = evaluate(problem, x);
     double scaled_residual = merit(trial, trial.current_sum, options);
     for (unsigned iteration = 0; iteration < options.max_iterations; ++iteration) {
         report.scaled_residual = scaled_residual;
         report.max_residual_a = norm(trial.residual);
+        NV_DIAGNOSTIC(
+            diagnostics::record("iterate", iteration, report.max_residual_a, scaled_residual);
+            diagnostics::vector("voltage", x); diagnostics::vector("residual", trial.residual);
+            diagnostics::vector("scale", trial.current_sum);)
         if (!std::isfinite(scaled_residual)) {
             report.status = NvStepStatus::model_domain;
             return report;
@@ -479,12 +506,17 @@ NvStepReport solve(const Problem& problem, Vector& x, Evaluation& accepted,
             small_update &= std::abs(correction[i]) <=
                             options.voltage_absolute + options.voltage_relative * std::abs(x[i]);
         }
+        NV_DIAGNOSTIC(diagnostics::record("linear", norm(correction), small_update,
+                                          report.min_scaled_pivot, report.pivot_growth,
+                                          report.linear_backward_error);
+                      diagnostics::vector("correction", correction);)
         if (scaled_residual <= 1 && small_update) {
             accepted = trial;
             return report;
         }
         double damping = 1;
         bool improved = false;
+        NV_DIAGNOSTIC(diagnostics::Timer search_timer{diagnostics::backtracking};)
         for (unsigned backtrack = 0; backtrack <= options.max_backtracks; ++backtrack) {
             Vector candidate = x;
             for (std::size_t i = 0; i < nodes; ++i) {
@@ -492,6 +524,11 @@ NvStepReport solve(const Problem& problem, Vector& x, Evaluation& accepted,
             }
             auto next = evaluate(problem, candidate);
             const double score = merit(next, trial.current_sum, options);
+            NV_DIAGNOSTIC(diagnostics::record("candidate", damping, score, norm(next.residual),
+                                              score < scaled_residual);
+                          diagnostics::vector("candidate_voltage", candidate);
+                          diagnostics::vector("candidate_charge", next.charge);
+                          diagnostics::vector("candidate_current", next.charge_current);)
             if (score < scaled_residual) {
                 x = candidate;
                 trial = next;
@@ -564,6 +601,13 @@ NvEquations linearize(const Vector& voltage, NvGain gain, double drive) noexcept
 NvStepReport advance(NvState& state, const Vector& bias, double drive, NvGain gain, double rate,
                      const NvSolverOptions& options,
                      const ChargeSensitivity& sensitivity) noexcept {
+    NV_DIAGNOSTIC(auto& log = diagnostics::recorder; log.trace = log.frame++ == log.target;
+                  diagnostics::Timer timer{diagnostics::advance};
+                  diagnostics::record("frame", log.frame - 1, rate, drive, state.restart);
+                  diagnostics::vector("accepted_voltage", state.voltage);
+                  diagnostics::vector("accepted_charge", state.charge);
+                  diagnostics::vector("accepted_current", state.charge_current);
+                  diagnostics::vector("bias", bias);)
     Problem problem;
     problem.previous = &state;
     problem.sensitivity = &sensitivity;
@@ -583,6 +627,10 @@ NvStepReport advance(NvState& state, const Vector& bias, double drive, NvGain ga
     Vector candidate = state.voltage;
     Evaluation accepted;
     const auto report = solve(problem, candidate, accepted, options);
+    NV_DIAGNOSTIC(diagnostics::record("result", static_cast<int>(report.status), report.solves,
+                                      report.backtracks, report.scaled_residual,
+                                      report.max_residual_a);
+                  log.trace = false;)
     if (report.status == NvStepStatus::converged) {
         state.voltage = candidate;
         state.charge = accepted.charge;

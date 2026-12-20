@@ -58,3 +58,8 @@ if(BUILD_TESTING)
         COMMAND "${CMAKE_COMMAND}" "-DBENCHMARK=$<TARGET_FILE:amber_signal_nv_benchmark>"
             -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/nv_benchmark_contract.cmake")
 endif()
+
+option(AMBER_NV_DIAGNOSTICS "Instrument the offline NV solver (timers and targeted traces)" OFF)
+if(AMBER_NV_DIAGNOSTICS)
+    target_compile_definitions(amber_signal_dsp PRIVATE AMBER_NV_DIAGNOSTICS)
+endif()
