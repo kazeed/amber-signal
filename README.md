@@ -34,11 +34,11 @@ The DSP core builds and tests independently of plugin frameworks and SDKs. Adapt
 | Status | Work |
 | --- | --- |
 | Completed | Historical source inventory and signal-path analysis, approved preliminary V1 scope and acceptance framework, portable C++20 build, CTest, dependency and licensing policy, GitHub Actions CI, and the isolated NV ngspice reference, linear characterization and nonlinear circuit formulation. Transformer research verifies the TF10015 wiring and defines the measurement plan. |
-| Proposed architecture | Charge-based nodal solve with DC and linearized fixed-step evidence for isolated NV. Final numerical choices await nonlinear validation. |
-| Implemented fixture | Portable mono/stereo processing and the isolated NV small-signal tangent at 44.1, 48, 88.2 and 96 kHz. |
-| Planned | Nonlinear solver implementation and validation, TF10015 bench characterization, real-time DSP implementation, Windows VST3 integration and Cubase verification, then CLAP integration. |
+| Architecture | Charge-based nodal solve for isolated NV. Production integration and sample-rate choices remain open. |
+| Implemented fixtures | Portable mono/stereo processing, an isolated NV small-signal tangent and a full 18-node nonlinear research solver at 44.1, 48, 88.2 and 96 kHz. |
+| Planned | Production numerical and performance validation, TF10015 bench characterization, real-time DSP implementation, Windows VST3 integration and Cubase verification, then CLAP integration. |
 
-The standalone library contains sample-rate validation and a linear NV bench processor with timed gain events. It processes electrical voltages around the reference bias. Nonlinear amplification, the complete microphone path and plugin adapters are planned.
+The standalone library processes electrical voltages at the isolated NV bench with timed gain events. The nonlinear fixture models conduction and stored charge using the exploratory AS-09 transistor substitute. The complete microphone path, hardware calibration and plugin adapters are planned.
 
 ## Build and test
 
@@ -65,5 +65,6 @@ Use the `release` preset for a Release build. The development guide covers tool 
 - [Transformer modelling](doc/12-transformer-modelling.md) — TF10015 and LO1166 evidence, model limits and bench measurement plan.
 - [DSP architecture](doc/13-dsp-architecture.md) — proposed nodal solver, fixed-step evidence and portable processing contracts.
 - [Portable linear DSP](doc/14-linear-dsp.md) — processing API, fixed-step circuit fixture and measured gain and phase.
+- [Nonlinear NV amplifier](doc/15-nonlinear-amplifier.md) — implicit solver, bias and gain comparisons, clipping and recovery evidence.
 
 [MIT license](LICENSE)

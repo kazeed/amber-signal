@@ -1,0 +1,599 @@
+#include "nv_circuit.hpp"
+
+#include "nv_processing_detail.hpp"
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <limits>
+#include <numbers>
+#include <utility>
+
+namespace amber_signal::dsp::nv_detail {
+namespace {
+
+constexpr std::size_t nodes = Vector{}.size();
+constexpr double gmin = 1e-12;
+constexpr double rail = 15.0;
+constexpr std::array shunt{0.0, 1.0 / 330.0, 1.0 / 120.0};
+
+struct Branch {
+    Node a;
+    Node b;
+    double value;
+};
+
+// EX/10 283 through D and the EH10067 / AS-09 bench. See the traceability CSV.
+constexpr std::array resistors{
+    Branch{u, ground, 120e3}, // R9
+    Branch{b4, bias_node, 68e3},
+    Branch{supply, nfilt, 33e3},
+    Branch{nfilt, c4_b5, 47e3},
+    Branch{supply, c5_b6, 5.1e3},
+    Branch{e5, bias_node, 470},
+    Branch{bias_node, ground, 1.5e3},
+    Branch{s, ground, 10e3},
+    Branch{e6, e4, 2.2e3},
+    Branch{e4, ground, 390},
+    Branch{t, ground, 1.8e3},
+    Branch{p, ground, 51e3}, // R20
+    Branch{s, u, 18e3},
+    Branch{u, generator, 1e3},
+    Branch{p, ground, 100e3},
+    Branch{c4_b5, tr4_c, 1},
+    Branch{b4, tr4_b, 10},
+    Branch{c5_b6, tr5_c, 1},
+    Branch{c4_b5, tr5_b, 10},
+    Branch{supply, tr6_c, 1},
+    Branch{c5_b6, tr6_b, 10},
+    Branch{tr4_c, ground, 1 / gmin},
+    Branch{tr5_c, ground, 1 / gmin},
+    Branch{tr6_c, ground, 1 / gmin},
+};
+
+constexpr std::array capacitors{
+    Branch{b4, u, 10e-6}, // C8
+    Branch{b4, c4_b5, 100e-12},   Branch{b4, e4, 1500e-12},          Branch{c4_b5, ground, 680e-12},
+    Branch{nfilt, ground, 22e-6}, Branch{bias_node, ground, 125e-6}, Branch{e5, s, 22e-6},
+    Branch{e6, p, 22e-6},         Branch{e6, ground, 1000e-12},      Branch{e4, t, 400e-6}, // C17
+};
+
+struct Device {
+    Node collector;
+    Node base;
+    Node emitter;
+};
+
+constexpr std::array devices{Device{tr4_c, tr4_b, e4}, Device{tr5_c, tr5_b, e5},
+                             Device{tr6_c, tr6_b, e6}};
+
+constexpr double temperature = 298.15;
+constexpr double nominal = 300.15;
+constexpr double k_over_q = 1.38064852e-23 / 1.6021766208e-19;
+constexpr double thermal_voltage = k_over_q * temperature;
+constexpr double temperature_ratio = temperature / nominal;
+constexpr double forward_knee = 66.78e-3;
+constexpr double early_voltage = 74.03;
+constexpr double emission = 1.259;
+constexpr double activation = 1.11;
+constexpr double saturation_nominal = 6.734e-15;
+const double temperature_log =
+    (temperature_ratio - 1) * activation / thermal_voltage + 3 * std::log(temperature_ratio);
+const double beta_scale = std::pow(temperature_ratio, 1.5);
+const double saturation = saturation_nominal * std::exp(temperature_log);
+const double leakage = saturation_nominal * std::exp(temperature_log / emission) / beta_scale;
+const double beta_forward = 416.4 * beta_scale;
+const double beta_reverse = 0.7371 * beta_scale;
+
+// Forward-mode derivatives in the two intrinsic junction voltages only.
+// Incidence stamping lifts each local derivative into the assembled matrix.
+struct Dual {
+    double value{};
+    double be{};
+    double bc{};
+
+    constexpr Dual(double v = 0, double du = 0, double dw = 0) noexcept
+        : value(v), be(du), bc(dw) {}
+};
+
+constexpr Dual operator+(Dual a, Dual b) noexcept {
+    return {a.value + b.value, a.be + b.be, a.bc + b.bc};
+}
+constexpr Dual operator-(Dual a, Dual b) noexcept {
+    return {a.value - b.value, a.be - b.be, a.bc - b.bc};
+}
+constexpr Dual operator*(Dual a, Dual b) noexcept {
+    return {a.value * b.value, a.be * b.value + a.value * b.be, a.bc * b.value + a.value * b.bc};
+}
+constexpr Dual operator/(Dual a, Dual b) noexcept {
+    const double ratio = a.value / b.value;
+    return {ratio, (a.be - ratio * b.be) / b.value, (a.bc - ratio * b.bc) / b.value};
+}
+
+Dual exp(Dual d) noexcept {
+    const double value = std::exp(d.value);
+    return {value, value * d.be, value * d.bc};
+}
+Dual sqrt(Dual d) noexcept {
+    const double value = std::sqrt(d.value);
+    return {value, d.be / (2 * value), d.bc / (2 * value)};
+}
+
+Dual diode(Dual voltage, double scale, double factor = 1) noexcept {
+    const Dual normalized = voltage / (factor * thermal_voltage);
+    if (normalized.value >= -3) {
+        const double derivative = scale * std::exp(normalized.value);
+        return {scale * std::expm1(normalized.value), derivative * normalized.be,
+                derivative * normalized.bc};
+    }
+    const Dual r = (3 / std::numbers::e) / normalized;
+    return -scale * (1 + r * r * r);
+}
+
+struct Depletion {
+    double cap;
+    double phi;
+    double grading;
+    double at_join;
+    double cap_at_join;
+    double slope_at_join;
+};
+
+double potential_shift(double temp) noexcept {
+    const double gap = 1.16 - 7.02e-4 * temp * temp / (temp + 1108);
+    return gap - temp * 1.1150877 / nominal - 3 * k_over_q * temp * std::log(temp / nominal);
+}
+
+Depletion depletion_at_temperature(double cap, double potential, double grading) noexcept {
+    const double p0 = potential - potential_shift(nominal);
+    const double phi = p0 * temperature_ratio + potential_shift(temperature);
+    const double old = 1 - grading * (potential - p0) / p0;
+    const double corrected = 1 + grading * (4e-4 * (temperature - nominal) - (phi - p0) / p0);
+    cap *= corrected / old;
+    const double join_cap = cap * std::pow(0.5, -grading);
+    return {cap,      phi,
+            grading,  cap * phi * (1 - std::pow(0.5, 1 - grading)) / (1 - grading),
+            join_cap, grading * join_cap / (0.5 * phi)};
+}
+
+const Depletion depletion_be = depletion_at_temperature(4.493e-12, 0.75, 0.2593);
+const Depletion depletion_bc = depletion_at_temperature(3.638e-12, 0.75, 0.3085);
+
+Dual depletion_charge(Dual junction, const Depletion& parameters) noexcept {
+    const double offset = junction.value - 0.5 * parameters.phi;
+    if (offset >= 0) {
+        const double cap = parameters.cap_at_join + offset * parameters.slope_at_join;
+        return {parameters.at_join +
+                    offset * (parameters.cap_at_join + 0.5 * offset * parameters.slope_at_join),
+                cap * junction.be, cap * junction.bc};
+    }
+    const double log_ratio = std::log1p(-junction.value / parameters.phi);
+    const double exponent = 1 - parameters.grading;
+    const double cap = parameters.cap * std::exp(-parameters.grading * log_ratio);
+    return {-parameters.cap * parameters.phi * std::expm1(exponent * log_ratio) / exponent,
+            cap * junction.be, cap * junction.bc};
+}
+
+struct DeviceValues {
+    Dual collector;
+    Dual base;
+    Dual qbe;
+    Dual qbc;
+};
+
+DeviceValues junctions(double vbe, double vbc) noexcept {
+    if (!std::isfinite(vbe) || !std::isfinite(vbc) || vbc >= early_voltage) {
+        const double nan = std::numeric_limits<double>::quiet_NaN();
+        return {nan, nan, nan, nan};
+    }
+    const Dual be{vbe, 1, 0};
+    const Dual bc{vbc, 0, 1};
+    const Dual jf = diode(be, saturation);
+    const Dual jr = diode(bc, saturation);
+    const Dual base_charge = (1 + sqrt(1 + 4 * jf / forward_knee)) / (2 * (1 - bc / early_voltage));
+    const Dual transport = (jf - jr) / base_charge;
+    const Dual ibe = jf / beta_forward + diode(be, leakage, emission) + gmin * be;
+    const Dual ibc = jr / beta_reverse + gmin * bc;
+    Dual forward = jf;
+    if (vbe > 0) {
+        const Dual ratio = jf / (jf + 0.4);
+        forward = jf * (1 + 2 * exp(bc / (1.44 * 4)) * ratio * ratio) / base_charge;
+    }
+    return {transport - ibc, ibe + ibc, depletion_charge(be, depletion_be) + 301.2e-12 * forward,
+            depletion_charge(bc, depletion_bc) + 239.5e-9 * jr};
+}
+
+void stamp_vector(Vector& vector, Node a, Node b, double value) noexcept {
+    if (a < nodes) {
+        vector[a] += value;
+    }
+    if (b < nodes) {
+        vector[b] -= value;
+    }
+}
+
+void stamp_matrix(Matrix& matrix, Node a, Node b, Node from, Node to, double value) noexcept {
+    if (from < nodes) {
+        if (a < nodes) {
+            matrix[a][from] += value;
+        }
+        if (b < nodes) {
+            matrix[b][from] -= value;
+        }
+    }
+    if (to < nodes) {
+        if (a < nodes) {
+            matrix[a][to] -= value;
+        }
+        if (b < nodes) {
+            matrix[b][to] += value;
+        }
+    }
+}
+
+double at(const Vector& x, Node index, double supply_v, double drive) noexcept {
+    if (index < nodes) {
+        return x[index];
+    }
+    return index == supply ? supply_v : (index == generator ? drive : 0.0);
+}
+
+struct DeviceBias {
+    double be{};
+    double bc{};
+    DeviceValues values{};
+};
+
+struct Problem {
+    std::array<DeviceBias, devices.size()> bias{};
+    const NvState* previous{};
+    const ChargeSensitivity* sensitivity{};
+    double alpha{};
+    double drive{};
+    double supply_v{rail};
+    NvGain gain{};
+    bool trapezoidal{};
+};
+
+struct Evaluation {
+    Vector residual{};
+    Vector current_sum{};
+    Matrix jacobian{};
+    Charges charge{};
+    Charges charge_current{};
+};
+
+// The two charge-free directions never get independent history entries.
+// Charge currents are oriented on branches and stamped in equal/opposite pairs.
+Evaluation evaluate(const Problem& problem, const Vector& x,
+                    NvEquations* equations = nullptr) noexcept {
+    Evaluation result;
+    const auto voltage = [&x, &problem](Node a, Node b) {
+        return at(x, a, problem.supply_v, problem.drive) -
+               at(x, b, problem.supply_v, problem.drive);
+    };
+    const auto conduction = [&result](Node a, Node b, double current) {
+        stamp_vector(result.residual, a, b, current);
+        stamp_vector(result.current_sum, a, ground, std::abs(current));
+        stamp_vector(result.current_sum, b, ground, std::abs(current));
+    };
+    const auto charge = [&result, &problem, equations](std::size_t index, Node a, Node b,
+                                                       double value) {
+        const auto scale =
+            problem.sensitivity == nullptr ? 1.0 : problem.sensitivity->multiplier[index];
+        result.charge[index] = scale * value;
+        if (equations != nullptr) {
+            stamp_vector(equations->charge, a, b, result.charge[index]);
+        }
+        if (problem.previous != nullptr) {
+            const double last = problem.trapezoidal ? problem.previous->charge_current[index] : 0.0;
+            const double current =
+                problem.alpha * (result.charge[index] - problem.previous->charge[index]) - last;
+            result.charge_current[index] = current;
+            stamp_vector(result.residual, a, b, current);
+            stamp_vector(result.current_sum, a, ground, std::abs(current));
+            stamp_vector(result.current_sum, b, ground, std::abs(current));
+        }
+        return scale * problem.alpha;
+    };
+    for (const auto& branch : resistors) {
+        conduction(branch.a, branch.b, voltage(branch.a, branch.b) / branch.value);
+        stamp_matrix(result.jacobian, branch.a, branch.b, branch.a, branch.b, 1 / branch.value);
+    }
+    const double shunt_g = shunt[gain_index(problem.gain)];
+    conduction(t, ground, x[t] * shunt_g);
+    stamp_matrix(result.jacobian, t, ground, t, ground, shunt_g);
+
+    // Keep conduction and charge derivatives separate in diagnostics.
+    for (std::size_t i = 0; i < devices.size(); ++i) {
+        const auto& d = devices[i];
+        const auto& base = problem.bias[i];
+        const auto values =
+            junctions(base.be + voltage(d.base, d.emitter), base.bc + voltage(d.base, d.collector));
+        const auto derivative = [&d](Matrix& matrix, Node a, Node b, Dual value, double scale) {
+            stamp_matrix(matrix, a, b, d.base, d.emitter, scale * value.be);
+            stamp_matrix(matrix, a, b, d.base, d.collector, scale * value.bc);
+        };
+        conduction(d.collector, d.emitter, values.collector.value - base.values.collector.value);
+        conduction(d.base, d.emitter, values.base.value - base.values.base.value);
+        derivative(result.jacobian, d.collector, d.emitter, values.collector, 1);
+        derivative(result.jacobian, d.base, d.emitter, values.base, 1);
+
+        const std::size_t be_index = capacitors.size() + 2 * i;
+        const double be_alpha =
+            charge(be_index, d.base, d.emitter, values.qbe.value - base.values.qbe.value);
+        const double bc_alpha =
+            charge(be_index + 1, d.base, d.collector, values.qbc.value - base.values.qbc.value);
+        derivative(result.jacobian, d.base, d.emitter, values.qbe, be_alpha);
+        derivative(result.jacobian, d.base, d.collector, values.qbc, bc_alpha);
+        if (equations != nullptr) {
+            derivative(equations->capacitance, d.base, d.emitter, values.qbe, 1);
+            derivative(equations->capacitance, d.base, d.collector, values.qbc, 1);
+        }
+    }
+    for (std::size_t i = 0; i < capacitors.size(); ++i) {
+        const auto& c = capacitors[i];
+        const double alpha = charge(i, c.a, c.b, c.value * voltage(c.a, c.b));
+        stamp_matrix(result.jacobian, c.a, c.b, c.a, c.b, alpha * c.value);
+        if (equations != nullptr) {
+            stamp_matrix(equations->capacitance, c.a, c.b, c.a, c.b, c.value);
+        }
+    }
+    return result;
+}
+
+double norm(const Vector& x) noexcept {
+    double result{};
+    for (const double value : x) {
+        result = std::max(result, std::abs(value));
+    }
+    return result;
+}
+
+bool solve_linear(Matrix matrix, Vector rhs, Vector& solution, NvStepReport& report) noexcept {
+    for (std::size_t row = 0; row < nodes; ++row) {
+        const double scale = norm(matrix[row]);
+        if (!(scale > 0) || !std::isfinite(scale)) {
+            return false;
+        }
+        for (double& value : matrix[row]) {
+            value /= scale;
+        }
+        rhs[row] /= scale;
+    }
+    Vector column_scale{};
+    for (std::size_t column = 0; column < nodes; ++column) {
+        for (const auto& row : matrix) {
+            column_scale[column] = std::max(column_scale[column], std::abs(row[column]));
+        }
+        if (!(column_scale[column] > 0)) {
+            return false;
+        }
+        for (auto& row : matrix) {
+            row[column] /= column_scale[column];
+        }
+    }
+
+    const Matrix original = matrix;
+    const Vector original_rhs = rhs;
+    for (std::size_t k = 0; k < nodes; ++k) {
+        std::size_t pivot = k;
+        for (std::size_t row = k + 1; row < nodes; ++row) {
+            if (std::abs(matrix[row][k]) > std::abs(matrix[pivot][k])) {
+                pivot = row;
+            }
+        }
+        const double diagonal = matrix[pivot][k];
+        report.min_scaled_pivot = std::min(report.min_scaled_pivot, std::abs(diagonal));
+        if (!(std::abs(diagonal) > nodes * std::numeric_limits<double>::epsilon()) ||
+            !std::isfinite(diagonal)) {
+            return false;
+        }
+        std::swap(matrix[k], matrix[pivot]);
+        std::swap(rhs[k], rhs[pivot]);
+        for (std::size_t row = k + 1; row < nodes; ++row) {
+            const double factor = matrix[row][k] / diagonal;
+            for (std::size_t column = k + 1; column < nodes; ++column) {
+                matrix[row][column] -= factor * matrix[k][column];
+                report.pivot_growth = std::max(report.pivot_growth, std::abs(matrix[row][column]));
+            }
+            rhs[row] -= factor * rhs[k];
+        }
+    }
+    for (std::size_t row = nodes; row-- > 0;) {
+        for (std::size_t column = row + 1; column < nodes; ++column) {
+            rhs[row] -= matrix[row][column] * solution[column];
+        }
+        solution[row] = rhs[row] / matrix[row][row];
+        if (!std::isfinite(solution[row])) {
+            return false;
+        }
+    }
+    double residual{};
+    double operator_norm{};
+    for (std::size_t row = 0; row < nodes; ++row) {
+        double product{};
+        double row_sum{};
+        for (std::size_t column = 0; column < nodes; ++column) {
+            product += original[row][column] * solution[column];
+            row_sum += std::abs(original[row][column]);
+        }
+        residual = std::max(residual, std::abs(product - original_rhs[row]));
+        operator_norm = std::max(operator_norm, row_sum);
+    }
+    const double denominator = operator_norm * norm(solution) + norm(original_rhs);
+    if (denominator > 0) {
+        report.linear_backward_error =
+            std::max(report.linear_backward_error, residual / denominator);
+    }
+    for (std::size_t i = 0; i < nodes; ++i) {
+        solution[i] /= column_scale[i];
+    }
+    return std::all_of(solution.begin(), solution.end(),
+                       [](double value) { return std::isfinite(value); });
+}
+
+double merit(const Evaluation& evaluation, const Vector& current_scale,
+             const NvSolverOptions& options) noexcept {
+    double maximum{};
+    for (std::size_t row = 0; row < nodes; ++row) {
+        const double current = evaluation.residual[row];
+        if (!std::isfinite(current) || !std::isfinite(evaluation.current_sum[row])) {
+            return std::numeric_limits<double>::infinity();
+        }
+        maximum =
+            std::max(maximum, std::abs(current) / (options.current_absolute +
+                                                   options.current_relative * current_scale[row]));
+    }
+    return maximum;
+}
+
+NvStepReport solve(const Problem& problem, Vector& x, Evaluation& accepted,
+                   const NvSolverOptions& options) noexcept {
+    NvStepReport report;
+    auto trial = evaluate(problem, x);
+    double scaled_residual = merit(trial, trial.current_sum, options);
+    for (unsigned iteration = 0; iteration < options.max_iterations; ++iteration) {
+        report.scaled_residual = scaled_residual;
+        report.max_residual_a = norm(trial.residual);
+        if (!std::isfinite(scaled_residual)) {
+            report.status = NvStepStatus::model_domain;
+            return report;
+        }
+        if (report.max_residual_a == 0) {
+            accepted = trial;
+            return report;
+        }
+        Vector rhs{};
+        for (std::size_t i = 0; i < nodes; ++i) {
+            rhs[i] = -trial.residual[i];
+        }
+        Vector correction{};
+        ++report.solves;
+        if (!solve_linear(trial.jacobian, rhs, correction, report)) {
+            report.status = NvStepStatus::singular;
+            return report;
+        }
+        bool small_update = true;
+        for (std::size_t i = 0; i < nodes; ++i) {
+            small_update &= std::abs(correction[i]) <=
+                            options.voltage_absolute + options.voltage_relative * std::abs(x[i]);
+        }
+        if (scaled_residual <= 1 && small_update) {
+            accepted = trial;
+            return report;
+        }
+        double damping = 1;
+        bool improved = false;
+        for (unsigned backtrack = 0; backtrack <= options.max_backtracks; ++backtrack) {
+            Vector candidate = x;
+            for (std::size_t i = 0; i < nodes; ++i) {
+                candidate[i] += damping * correction[i];
+            }
+            auto next = evaluate(problem, candidate);
+            const double score = merit(next, trial.current_sum, options);
+            if (score < scaled_residual) {
+                x = candidate;
+                trial = next;
+                scaled_residual = merit(trial, trial.current_sum, options);
+                improved = true;
+                break;
+            }
+            if (backtrack != options.max_backtracks) {
+                ++report.backtracks;
+            }
+            damping *= 0.5;
+        }
+        if (!improved) {
+            report.status = NvStepStatus::no_descent;
+            return report;
+        }
+    }
+    report.scaled_residual = scaled_residual;
+    report.max_residual_a = norm(trial.residual);
+    report.status = NvStepStatus::iteration_limit;
+    return report;
+}
+
+} // namespace
+
+bool valid_options(const NvSolverOptions& options) noexcept {
+    const auto positive = [](double value) { return value > 0 && value <= 1; };
+    return options.max_iterations > 0 && options.max_iterations <= 32 &&
+           options.max_backtracks <= 12 && positive(options.current_absolute) &&
+           positive(options.current_relative) && positive(options.voltage_absolute) &&
+           positive(options.voltage_relative) &&
+           (options.integration == NvIntegration::backward_euler ||
+            options.integration == NvIntegration::trapezoidal);
+}
+
+NvStepReport solve_bias(Vector& voltage) noexcept {
+    // Rounded AS-09 pad/intrinsic operating point, used only to seed Newton.
+    Vector candidate{0,    0,    0,     0,    1.83, 3.20, 1.21, 8.42, 2.52,
+                     7.72, 1.92, 10.13, 3.20, 1.83, 8.42, 3.20, 15.0, 8.42};
+    Evaluation accepted;
+    const auto report = solve({}, candidate, accepted, NvSolverOptions{});
+    if (report.status == NvStepStatus::converged) {
+        voltage = candidate;
+    }
+    return report;
+}
+
+double supply_current(const Vector& voltage) noexcept {
+    double current{};
+    for (const auto& branch : resistors) {
+        if (branch.a == supply || branch.b == supply) {
+            const auto other = branch.a == supply ? branch.b : branch.a;
+            current += (rail - at(voltage, other, rail, 0)) / branch.value;
+        }
+    }
+    return current;
+}
+
+NvEquations linearize(const Vector& voltage, NvGain gain, double drive) noexcept {
+    Problem problem;
+    problem.gain = gain;
+    problem.drive = drive;
+    NvEquations equations;
+    const auto assembled = evaluate(problem, voltage, &equations);
+    equations.conduction = assembled.residual;
+    equations.conductance = assembled.jacobian;
+    return equations;
+}
+
+NvStepReport advance(NvState& state, const Vector& bias, double drive, NvGain gain, double rate,
+                     const NvSolverOptions& options,
+                     const ChargeSensitivity& sensitivity) noexcept {
+    Problem problem;
+    problem.previous = &state;
+    problem.sensitivity = &sensitivity;
+    problem.trapezoidal = options.integration == NvIntegration::trapezoidal &&
+                          state.accepted_gain == gain && !state.restart;
+    problem.alpha = (problem.trapezoidal ? 2 : 1) * rate;
+    problem.supply_v = 0;
+    problem.drive = drive;
+    problem.gain = gain;
+    for (std::size_t i = 0; i < devices.size(); ++i) {
+        const auto& d = devices[i];
+        const double be = bias[d.base] - bias[d.emitter];
+        const double bc = bias[d.base] - bias[d.collector];
+        problem.bias[i] = {be, bc, junctions(be, bc)};
+    }
+
+    Vector candidate = state.voltage;
+    Evaluation accepted;
+    const auto report = solve(problem, candidate, accepted, options);
+    if (report.status == NvStepStatus::converged) {
+        state.voltage = candidate;
+        state.charge = accepted.charge;
+        state.charge_current = accepted.charge_current;
+        state.accepted_gain = gain;
+        state.restart = false;
+    } else {
+        state.restart = true;
+    }
+    state.report = report;
+    return report;
+}
+
+} // namespace amber_signal::dsp::nv_detail
