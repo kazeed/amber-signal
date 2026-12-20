@@ -1,38 +1,14 @@
 #ifndef AMBER_SIGNAL_DSP_NV_LINEAR_HPP
 #define AMBER_SIGNAL_DSP_NV_LINEAR_HPP
 
+#include "amber_signal/dsp/nv_processing.hpp"
+
 #include <array>
 #include <cstddef>
-#include <cstdint>
 #include <optional>
 #include <span>
 
 namespace amber_signal::dsp {
-
-enum class ChannelLayout : std::uint8_t { mono = 1, stereo = 2 };
-enum class NvGain : std::uint8_t { open, shunt_330_ohms, shunt_120_ohms };
-
-struct NvGainEvent {
-    std::size_t sample_offset;
-    NvGain gain;
-};
-
-enum class NvStatus : std::uint8_t {
-    ok,
-    unsupported_rate,
-    invalid_configuration,
-    preparation_failed,
-    not_prepared,
-    invalid_buffers,
-    invalid_events,
-    recovered_samples,
-};
-
-struct NvProcessResult {
-    NvStatus status;
-    std::size_t non_finite_inputs{};
-    std::size_t failed_steps{};
-};
 
 // Isolated BA283/AV NV small-signal fixture. Input is generator G, output is
 // loaded P, both in volts relative to V. Call from one owner thread at a time.

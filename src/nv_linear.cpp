@@ -1,11 +1,10 @@
 #include "amber_signal/dsp/nv_linear.hpp"
 
-#include "amber_signal/dsp/sample_rate.hpp"
+#include "nv_processing_detail.hpp"
 
 #include <algorithm>
 #include <array>
 #include <cmath>
-#include <functional>
 #include <limits>
 #include <utility>
 
@@ -20,29 +19,7 @@ struct Stamp {
 
 #include "nv_tangent.inc"
 
-constexpr std::size_t gain_index(NvGain gain) noexcept { return static_cast<std::size_t>(gain); }
-
-bool overlaps(std::span<const double> a, std::span<const double> b) noexcept {
-    const std::less<const double*> before;
-    return !a.empty() && !b.empty() && before(a.data(), b.data() + b.size()) &&
-           before(b.data(), a.data() + a.size());
-}
-
-bool valid_buffers(std::span<const NvLinearProcessor::InputChannel> input,
-                   std::span<const NvLinearProcessor::OutputChannel> output,
-                   std::size_t frames) noexcept {
-    for (std::size_t channel = 0; channel < input.size(); ++channel) {
-        if (input[channel].size() != frames || output[channel].size() != frames) {
-            return false;
-        }
-        if (input[channel].data() != output[channel].data() &&
-            overlaps(input[channel], output[channel])) {
-            return false;
-        }
-    }
-    return input.size() == 1 || (!overlaps(input[0], input[1]) && !overlaps(output[0], output[1]) &&
-                                 !overlaps(input[0], output[1]) && !overlaps(input[1], output[0]));
-}
+using nv_detail::gain_index;
 
 } // namespace
 
@@ -104,10 +81,7 @@ bool NvLinearProcessor::inverse_map(Matrix matrix, Matrix& map) noexcept {
 
 NvStatus NvLinearProcessor::prepare(double sample_rate, ChannelLayout layout,
                                     NvGain gain) noexcept {
-    constexpr std::array supported_rates{44'100.0, 48'000.0, 88'200.0, 96'000.0};
-    if (!is_valid_sample_rate(sample_rate) ||
-        std::find(supported_rates.begin(), supported_rates.end(), sample_rate) ==
-            supported_rates.end()) {
+    if (!nv_detail::supported_rate(sample_rate)) {
         return NvStatus::unsupported_rate;
     }
     if ((layout != ChannelLayout::mono && layout != ChannelLayout::stereo) ||
@@ -211,18 +185,11 @@ NvProcessResult NvLinearProcessor::process(std::span<const InputChannel> input,
         return {NvStatus::invalid_buffers};
     }
     const auto frames = input.front().size();
-    if (!valid_buffers(input, output, frames)) {
+    if (!nv_detail::valid_buffers(input, output, frames)) {
         return {NvStatus::invalid_buffers};
     }
-    if (events.size() > frames) {
+    if (!nv_detail::valid_events(events, frames)) {
         return {NvStatus::invalid_events};
-    }
-    for (std::size_t index = 0; index < events.size(); ++index) {
-        if (events[index].sample_offset >= frames ||
-            gain_index(events[index].gain) >= maps_.size() ||
-            (index != 0 && events[index - 1].sample_offset >= events[index].sample_offset)) {
-            return {NvStatus::invalid_events};
-        }
     }
 
     NvProcessResult result{NvStatus::ok};

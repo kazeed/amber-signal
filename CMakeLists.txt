@@ -12,7 +12,7 @@ function(amber_signal_enable_warnings target)
     endif()
 endfunction()
 
-add_library(amber_signal_dsp STATIC src/sample_rate.cpp src/nv_linear.cpp)
+add_library(amber_signal_dsp STATIC src/sample_rate.cpp src/nv_linear.cpp src/nv_nonlinear.cpp src/nv_circuit.cpp)
 target_include_directories(amber_signal_dsp PUBLIC
     "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/src/include>"
 )
@@ -28,7 +28,7 @@ if(BUILD_TESTING)
     amber_signal_enable_warnings(amber_signal_dsp_tests)
     add_test(NAME dsp.sample_rate COMMAND amber_signal_dsp_tests)
 
-    foreach(test_name IN ITEMS nv_linear nv_transfer)
+    foreach(test_name IN ITEMS nv_linear nv_transfer nv_nonlinear)
         add_executable(amber_signal_${test_name}_tests tests/${test_name}_test.cpp)
         target_link_libraries(amber_signal_${test_name}_tests PRIVATE amber_signal_dsp)
         set_target_properties(amber_signal_${test_name}_tests PROPERTIES CXX_EXTENSIONS OFF)
@@ -36,3 +36,10 @@ if(BUILD_TESTING)
         add_test(NAME dsp.${test_name} COMMAND amber_signal_${test_name}_tests)
     endforeach()
 endif()
+
+# Explicit offline evidence tool. It is not needed to build or test the library.
+add_executable(amber_signal_nv_solver_probe EXCLUDE_FROM_ALL tools/ngspice/ba283-nv/nv_solver_probe.cpp)
+target_include_directories(amber_signal_nv_solver_probe PRIVATE src)
+target_link_libraries(amber_signal_nv_solver_probe PRIVATE amber_signal_dsp)
+set_target_properties(amber_signal_nv_solver_probe PROPERTIES CXX_EXTENSIONS OFF)
+amber_signal_enable_warnings(amber_signal_nv_solver_probe)
