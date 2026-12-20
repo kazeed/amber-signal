@@ -2,6 +2,7 @@
 
 #include "nv_circuit.hpp"
 #include "nv_processing_detail.hpp"
+#include "nv_schur.hpp"
 
 #if defined(AMBER_NV_DIAGNOSTICS)
 #include "nv_diagnostics.hpp"
@@ -78,6 +79,10 @@ NvProcessResult NvNonlinearProcessor::process(std::span<const InputChannel> inpu
 
     NvProcessResult result{NvStatus::ok};
     std::size_t event{};
+    std::optional<nv_detail::SchurWorkspace> workspace;
+    if (options_.linear_solve == NvLinearSolve::passive_schur) {
+        workspace.emplace();
+    }
     for (std::size_t frame = 0; frame < frames; ++frame) {
         if (event < events.size() && events[event].sample_offset == frame) {
             gain_ = events[event++].gain;
@@ -89,8 +94,9 @@ NvProcessResult NvNonlinearProcessor::process(std::span<const InputChannel> inpu
                 sample = 0;
             }
             auto& accepted = state_[channel];
-            if (nv_detail::advance(accepted, bias_, sample, gain_, rate_, options_).status !=
-                NvStepStatus::converged) {
+            if (nv_detail::advance_with_workspace(accepted, bias_, sample, gain_, rate_, options_,
+                                                  {}, workspace ? &*workspace : nullptr)
+                    .status != NvStepStatus::converged) {
                 ++result.failed_steps;
             }
             output[channel][frame] = accepted.voltage[nv_detail::p];

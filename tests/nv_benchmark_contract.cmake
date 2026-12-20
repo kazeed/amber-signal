@@ -45,3 +45,21 @@ if(NOT path STREQUAL "2x" OR NOT rate EQUAL 88200 OR NOT status STREQUAL "conver
    NOT replay EQUAL 0)
     message(FATAL_ERROR "Unexpected 2x benchmark metadata or partition replay result")
 endif()
+
+foreach(solver IN ITEMS dense exact-zero schur)
+    execute_process(
+        COMMAND "${BENCHMARK}" --oversampled --linear "${solver}" --rate 48000
+            --channels 2 --block 17 --signal stress --seconds 0.002 --repeats 1
+        OUTPUT_VARIABLE report
+        OUTPUT_STRIP_TRAILING_WHITESPACE
+        COMMAND_ERROR_IS_FATAL ANY
+    )
+    string(REPLACE "\n" ";" records "${report}")
+    list(GET records 1 result)
+    string(JSON selected GET "${result}" linear)
+    string(JSON replay GET "${result}" numerics replay_mismatches)
+    string(JSON allocations GET "${result}" numerics ordinary_allocations)
+    if(NOT selected STREQUAL solver OR NOT replay EQUAL 0 OR NOT allocations EQUAL 0)
+        message(FATAL_ERROR "Linear selector or 2x replay changed: ${solver}")
+    endif()
+endforeach()

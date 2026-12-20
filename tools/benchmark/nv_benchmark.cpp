@@ -541,7 +541,10 @@ void report(const Config& c, const Workload& work, const Diagnostics* diagnostic
     std::cout << ",\"method\":";
     write_json_string(c.method == NvIntegration::backward_euler ? "be" : "trap");
     std::cout << ",\"linear\":\""
-              << (c.linear_solve == NvLinearSolve::dense ? "dense" : "exact-zero") << "\"";
+              << (c.linear_solve == NvLinearSolve::dense        ? "dense"
+                  : c.linear_solve == NvLinearSolve::exact_zero ? "exact-zero"
+                                                                : "schur")
+              << "\"";
     std::cout << ",\"search\":";
     write_json_string(search_names.at(static_cast<std::size_t>(c.search)));
     std::cout << ",\"tolerance_scale\":" << c.tolerance << ",\"backtrack_cap\":" << c.backtracks
@@ -1010,7 +1013,7 @@ void usage() {
                  "failure|edge|sustained_failure|multitone|high_sine\n"
                  "  --gain open|330|120 --method be|trap --seconds SECONDS --peak-v VOLTS\n"
                  "  --tolerance-scale X --backtracks N --search weighted|energy|balanced\n"
-                 "  --linear dense|exact-zero --oversampled (44.1/48 kHz) --dump PATH (left "
+                 "  --linear dense|exact-zero|schur --oversampled (44.1/48 kHz) --dump PATH (left "
                  "waveform CSV)\n";
 }
 
@@ -1075,11 +1078,12 @@ int main(int argc, char** argv) {
             } else if (flag == "--backtracks") {
                 c.backtracks = parse<unsigned>(value);
             } else if (flag == "--linear") {
-                if (value != "dense" && value != "exact-zero") {
+                if (value != "dense" && value != "exact-zero" && value != "schur") {
                     throw std::invalid_argument("unknown linear solver");
                 }
-                c.linear_solve =
-                    value == "dense" ? NvLinearSolve::dense : NvLinearSolve::exact_zero;
+                c.linear_solve = value == "dense"        ? NvLinearSolve::dense
+                                 : value == "exact-zero" ? NvLinearSolve::exact_zero
+                                                         : NvLinearSolve::passive_schur;
             } else if (flag == "--search") {
                 const auto it = std::find(search_names.begin(), search_names.end(), value);
                 if (it == search_names.end()) {

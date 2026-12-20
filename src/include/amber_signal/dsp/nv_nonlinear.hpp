@@ -16,7 +16,7 @@ enum class NvIntegration { backward_euler, trapezoidal };
 enum class NvSearch { weighted_max, absolute_energy, balanced_armijo };
 
 // Research alternative: skip only exactly zero elimination multipliers.
-enum class NvLinearSolve { dense, exact_zero };
+enum class NvLinearSolve { dense, exact_zero, passive_schur };
 
 struct NvSolverOptions {
     NvIntegration integration{NvIntegration::trapezoidal};

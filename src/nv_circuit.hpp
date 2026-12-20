@@ -54,9 +54,25 @@ struct NvEquations {
 [[nodiscard]] double supply_current(const Vector& voltage) noexcept;
 [[nodiscard]] NvEquations linearize(const Vector& voltage, NvGain gain, double drive = 0) noexcept;
 [[nodiscard]] NvBias device_bias(const Vector& operating_point) noexcept;
+struct SchurWorkspace;
+
 [[nodiscard]] NvStepReport advance(NvState& state, const NvBias& bias, double drive, NvGain gain,
                                    double rate, const NvSolverOptions& options,
                                    const ChargeSensitivity& sensitivity = {}) noexcept;
+[[nodiscard]] NvStepReport advance_with_workspace(NvState& state, const NvBias& bias, double drive,
+                                                  NvGain gain, double rate,
+                                                  const NvSolverOptions& options,
+                                                  const ChargeSensitivity& sensitivity,
+                                                  SchurWorkspace* workspace) noexcept;
+
+// Read-only offline assembly of an original Newton system from explicit histories.
+struct NvLinearSystem {
+    Matrix jacobian;
+    Vector rhs;
+};
+[[nodiscard]] NvLinearSystem linear_system(const NvState& prior, const Vector& trial,
+                                           const NvBias& bias, double drive, NvGain gain,
+                                           double rate, const NvSolverOptions& options) noexcept;
 
 // Offline verification of the committed state against the original implicit step.
 struct NvStepAudit {

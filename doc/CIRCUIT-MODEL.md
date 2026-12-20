@@ -63,6 +63,8 @@ See the [AS-02 signal trace and evidence matrix](02-signal-path.md) and its [blo
 
 **AS-18 Phase B4 observations.** An opt-in exact-zero elimination path retains adaptive pivoting, scaling and the original acceptance checks. Differential replay preserves committed electrical histories and failure reports. Sparse input matrices acquire fill and varying pivots; fixed pivot schedules are not justified. The dense default remains unchanged, and real-time/production gates remain open. [AS-18 Phase B4 structured solver](18-structured-solver.md)
 
+**AS-18 Phase B5 research.** An opt-in nine-passive/nine-active Schur solve reconstructs all eighteen corrections, retains physical histories and adds full-system residual and condition safeguards. Passive factors are cached only for matching integration coefficient/shunt/sensitivity within a processing call. Dense and exact-zero remain available; the dense default and physical-model boundaries are unchanged. [AS-18 Phase B5 feasibility and decision](18-schur-feasibility.md)
+
 **Next dependency.** Use the AS-14 tangent and AS-15 nonlinear reference to compare production integration, aliasing and bounded recovery choices before host performance acceptance. Hardware calibration needs the fitted board revision, C12/C13/C17, BC184C device evidence, and measured N–V, bias and NV source/load. Before extending the comparison to A/B-to-D, characterize TF10015 and the EK20149 settings and their actual secondary loading. [AS-04 evidence priorities](04-component-model.md#remaining-evidence-by-impact) · [TF10015 measurements, Issue #37](https://github.com/kazeed/amber-signal/issues/37)
 
 ## V1 scope and acceptance

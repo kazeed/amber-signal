@@ -1,6 +1,7 @@
 #include "nv_circuit.hpp"
 
 #include "nv_processing_detail.hpp"
+#include "nv_schur.hpp"
 
 #if defined(AMBER_NV_DIAGNOSTICS)
 #include "nv_diagnostics.hpp"
@@ -545,7 +546,8 @@ struct EnergySearch {
 };
 
 NvStepReport solve(const Problem& problem, Vector& x, Evaluation& accepted,
-                   const NvSolverOptions& options) noexcept {
+                   const NvSolverOptions& options, SchurWorkspace* workspace = nullptr) noexcept {
+    std::optional<schur_research::Passive9> local_cache;
     NvStepReport report;
     NV_DIAGNOSTIC(diagnostics::Timer timer{diagnostics::newton};)
     auto trial = evaluate(problem, x);
@@ -571,8 +573,23 @@ NvStepReport solve(const Problem& problem, Vector& x, Evaluation& accepted,
         }
         Vector correction{};
         ++report.solves;
-        if (!solve_linear(jacobian(problem, trial), rhs, correction, report,
-                          options.linear_solve)) {
+        const auto matrix = jacobian(problem, trial);
+        const bool linear_ok = [&] {
+            if (options.linear_solve != NvLinearSolve::passive_schur) {
+                return solve_linear(matrix, rhs, correction, report, options.linear_solve);
+            }
+            if (workspace != nullptr) {
+                auto& cache =
+                    workspace->get(problem.alpha / (problem.trapezoidal ? 2 : 1),
+                                   *problem.sensitivity, problem.gain, problem.trapezoidal);
+                return schur_research::solve_checked(cache, matrix, rhs, correction, report);
+            }
+            if (!local_cache) {
+                local_cache.emplace(schur_research::passive9);
+            }
+            return schur_research::solve_checked(*local_cache, matrix, rhs, correction, report);
+        }();
+        if (!linear_ok) {
             report.status = NvStepStatus::singular;
             return report;
         }
@@ -656,12 +673,17 @@ Problem step_problem(const NvState& state, const NvBias& bias, double drive, NvG
 
 bool solve_linear_system(Matrix matrix, Vector rhs, Vector& solution, NvStepReport& report,
                          NvLinearSolve method) noexcept {
+    if (method == NvLinearSolve::passive_schur) {
+        schur_research::Passive9 cache{schur_research::passive9};
+        return schur_research::solve_checked(cache, matrix, rhs, solution, report);
+    }
     return solve_linear(matrix, rhs, solution, report, method);
 }
 
 bool valid_options(const NvSolverOptions& options) noexcept {
     if (options.linear_solve != NvLinearSolve::dense &&
-        options.linear_solve != NvLinearSolve::exact_zero) {
+        options.linear_solve != NvLinearSolve::exact_zero &&
+        options.linear_solve != NvLinearSolve::passive_schur) {
         return false;
     }
     const auto positive = [](double value) { return value > 0 && value <= 1; };
@@ -728,6 +750,13 @@ NvBias device_bias(const Vector& operating_point) noexcept {
 NvStepReport advance(NvState& state, const NvBias& bias, double drive, NvGain gain, double rate,
                      const NvSolverOptions& options,
                      const ChargeSensitivity& sensitivity) noexcept {
+    return advance_with_workspace(state, bias, drive, gain, rate, options, sensitivity, nullptr);
+}
+
+NvStepReport advance_with_workspace(NvState& state, const NvBias& bias, double drive, NvGain gain,
+                                    double rate, const NvSolverOptions& options,
+                                    const ChargeSensitivity& sensitivity,
+                                    SchurWorkspace* workspace) noexcept {
     NV_DIAGNOSTIC(auto& log = diagnostics::recorder; log.trace = log.frame++ == log.target;
                   diagnostics::Timer timer{diagnostics::advance};
                   diagnostics::record("frame", log.frame - 1, rate, drive, state.restart);
@@ -742,7 +771,7 @@ NvStepReport advance(NvState& state, const NvBias& bias, double drive, NvGain ga
     const auto problem = step_problem(state, bias, drive, gain, rate, options, sensitivity);
     Vector candidate = state.voltage;
     Evaluation accepted;
-    const auto report = solve(problem, candidate, accepted, options);
+    const auto report = solve(problem, candidate, accepted, options, workspace);
 #if defined(AMBER_NV_DIAGNOSTICS)
     diagnostics::record("result", static_cast<int>(report.status), report.solves, report.backtracks,
                         report.scaled_residual, report.max_residual_a);
@@ -774,6 +803,19 @@ NvStepReport advance(NvState& state, const NvBias& bias, double drive, NvGain ga
     return report;
 }
 
+NvLinearSystem linear_system(const NvState& prior, const Vector& trial, const NvBias& bias,
+                             double drive, NvGain gain, double rate,
+                             const NvSolverOptions& options) noexcept {
+    const ChargeSensitivity sensitivity;
+    const auto problem = step_problem(prior, bias, drive, gain, rate, options, sensitivity);
+    const auto values = evaluate(problem, trial);
+    NvLinearSystem result{jacobian(problem, values), {}};
+    for (std::size_t row = 0; row < nodes; ++row) {
+        result.rhs[row] = -values.residual[row];
+    }
+    return result;
+}
+
 NvStepAudit audit_step(const NvState& prior, const NvState& accepted, const NvBias& bias,
                        double drive, NvGain gain, double rate, const NvSolverOptions& options,
                        const ChargeSensitivity& sensitivity) noexcept {
@@ -792,8 +834,8 @@ NvStepAudit audit_step(const NvState& prior, const NvState& accepted, const NvBi
     }
     NvStepReport diagnostics;
     Vector correction{};
-    if (!solve_linear(jacobian(problem, result), rhs, correction, diagnostics,
-                      options.linear_solve)) {
+    if (!solve_linear_system(jacobian(problem, result), rhs, correction, diagnostics,
+                             options.linear_solve)) {
         audit.scaled_correction = std::numeric_limits<double>::infinity();
         return audit;
     }

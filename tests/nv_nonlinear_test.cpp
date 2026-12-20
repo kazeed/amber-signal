@@ -340,6 +340,7 @@ int main() {
     for (auto search :
          {NvSearch::weighted_max, NvSearch::absolute_energy, NvSearch::balanced_armijo}) {
         partition_and_failure(search, NvLinearSolve::exact_zero);
+        partition_and_failure(search, NvLinearSolve::passive_schur);
     }
     corrected_burst_searches();
 }

@@ -1,0 +1,133 @@
+GCC 11 Debug
+Test project /tmp/as18-b5-gcc-debug
+    Start 1: dsp.sample_rate
+1/9 Test #1: dsp.sample_rate ..................   Passed    0.00 sec
+    Start 2: dsp.nv_linear
+2/9 Test #2: dsp.nv_linear ....................   Passed    0.02 sec
+    Start 3: dsp.nv_transfer
+3/9 Test #3: dsp.nv_transfer ..................   Passed   14.39 sec
+    Start 4: dsp.nv_nonlinear
+4/9 Test #4: dsp.nv_nonlinear .................   Passed   11.92 sec
+    Start 5: dsp.nv_oversampling
+5/9 Test #5: dsp.nv_oversampling ..............   Passed    0.78 sec
+    Start 6: dsp.nv_structured
+6/9 Test #6: dsp.nv_structured ................   Passed    8.76 sec
+    Start 7: dsp.nv_schur
+7/9 Test #7: dsp.nv_schur .....................   Passed    4.94 sec
+    Start 8: dsp.nv_benchmark_contract
+8/9 Test #8: dsp.nv_benchmark_contract ........   Passed    2.96 sec
+    Start 9: dsp.nv_schur_feasibility
+9/9 Test #9: dsp.nv_schur_feasibility .........   Passed    1.92 sec
+
+100% tests passed, 0 tests failed out of 9
+
+Total Test time (real) =  45.69 sec
+
+GCC 11 Release
+Test project /tmp/as18-b5-release
+    Start 1: dsp.sample_rate
+1/9 Test #1: dsp.sample_rate ..................   Passed    0.00 sec
+    Start 2: dsp.nv_linear
+2/9 Test #2: dsp.nv_linear ....................   Passed    0.00 sec
+    Start 3: dsp.nv_transfer
+3/9 Test #3: dsp.nv_transfer ..................   Passed    0.59 sec
+    Start 4: dsp.nv_nonlinear
+4/9 Test #4: dsp.nv_nonlinear .................   Passed    0.48 sec
+    Start 5: dsp.nv_oversampling
+5/9 Test #5: dsp.nv_oversampling ..............   Passed    0.04 sec
+    Start 6: dsp.nv_structured
+6/9 Test #6: dsp.nv_structured ................   Passed    0.39 sec
+    Start 7: dsp.nv_schur
+7/9 Test #7: dsp.nv_schur .....................   Passed    0.24 sec
+    Start 8: dsp.nv_benchmark_contract
+8/9 Test #8: dsp.nv_benchmark_contract ........   Passed    0.16 sec
+    Start 9: dsp.nv_schur_feasibility
+9/9 Test #9: dsp.nv_schur_feasibility .........   Passed    0.09 sec
+
+100% tests passed, 0 tests failed out of 9
+
+Total Test time (real) =   1.99 sec
+
+Clang 14 Debug
+Test project /tmp/as18-b5-clang-debug
+    Start 1: dsp.sample_rate
+1/9 Test #1: dsp.sample_rate ..................   Passed    0.00 sec
+    Start 2: dsp.nv_linear
+2/9 Test #2: dsp.nv_linear ....................   Passed    0.02 sec
+    Start 3: dsp.nv_transfer
+3/9 Test #3: dsp.nv_transfer ..................   Passed   10.03 sec
+    Start 4: dsp.nv_nonlinear
+4/9 Test #4: dsp.nv_nonlinear .................   Passed   11.45 sec
+    Start 5: dsp.nv_oversampling
+5/9 Test #5: dsp.nv_oversampling ..............   Passed    0.83 sec
+    Start 6: dsp.nv_structured
+6/9 Test #6: dsp.nv_structured ................   Passed    8.29 sec
+    Start 7: dsp.nv_schur
+7/9 Test #7: dsp.nv_schur .....................   Passed    5.14 sec
+    Start 8: dsp.nv_benchmark_contract
+8/9 Test #8: dsp.nv_benchmark_contract ........   Passed    3.25 sec
+    Start 9: dsp.nv_schur_feasibility
+9/9 Test #9: dsp.nv_schur_feasibility .........   Passed    1.93 sec
+
+100% tests passed, 0 tests failed out of 9
+
+Total Test time (real) =  40.93 sec
+
+Clang 14 Release
+Test project /tmp/as18-b5-clang-release
+    Start 1: dsp.sample_rate
+1/9 Test #1: dsp.sample_rate ..................   Passed    0.00 sec
+    Start 2: dsp.nv_linear
+2/9 Test #2: dsp.nv_linear ....................   Passed    0.00 sec
+    Start 3: dsp.nv_transfer
+3/9 Test #3: dsp.nv_transfer ..................   Passed    0.50 sec
+    Start 4: dsp.nv_nonlinear
+4/9 Test #4: dsp.nv_nonlinear .................   Passed    0.42 sec
+    Start 5: dsp.nv_oversampling
+5/9 Test #5: dsp.nv_oversampling ..............   Passed    0.03 sec
+    Start 6: dsp.nv_structured
+6/9 Test #6: dsp.nv_structured ................   Passed    0.38 sec
+    Start 7: dsp.nv_schur
+7/9 Test #7: dsp.nv_schur .....................   Passed    0.23 sec
+    Start 8: dsp.nv_benchmark_contract
+8/9 Test #8: dsp.nv_benchmark_contract ........   Passed    0.14 sec
+    Start 9: dsp.nv_schur_feasibility
+9/9 Test #9: dsp.nv_schur_feasibility .........   Passed    0.07 sec
+
+100% tests passed, 0 tests failed out of 9
+
+Total Test time (real) =   1.79 sec
+
+Clang ASan/UBSan
+Test project /tmp/as18-b5-sanitize
+    Start 1: dsp.sample_rate
+1/9 Test #1: dsp.sample_rate ..................   Passed    0.01 sec
+    Start 2: dsp.nv_linear
+2/9 Test #2: dsp.nv_linear ....................   Passed    0.06 sec
+    Start 3: dsp.nv_transfer
+3/9 Test #3: dsp.nv_transfer ..................   Passed   36.61 sec
+    Start 4: dsp.nv_nonlinear
+4/9 Test #4: dsp.nv_nonlinear .................   Passed   29.47 sec
+    Start 5: dsp.nv_oversampling
+5/9 Test #5: dsp.nv_oversampling ..............   Passed    2.11 sec
+    Start 6: dsp.nv_structured
+6/9 Test #6: dsp.nv_structured ................   Passed   23.15 sec
+    Start 7: dsp.nv_schur
+7/9 Test #7: dsp.nv_schur .....................   Passed   13.36 sec
+    Start 8: dsp.nv_benchmark_contract
+8/9 Test #8: dsp.nv_benchmark_contract ........   Passed    8.26 sec
+    Start 9: dsp.nv_schur_feasibility
+9/9 Test #9: dsp.nv_schur_feasibility .........   Passed    5.07 sec
+
+100% tests passed, 0 tests failed out of 9
+
+Total Test time (real) = 118.08 sec
+
+All five configurations above passed after independent-column growth accounting was applied.
+217-trajectory electrical evidence and complete timing matrices precede the final counter-accounting change.
+Earlier native regression: 134 archived configurations, 0 exact numerical differences.
+Complete pre-change matrix: 160 measurements + 32 waveform comparisons.
+Complete pre-change retest: 60 measurements + 12 waveform comparisons.
+Complete pre-change kernel: two partitions, 88,952 matrices each; staged B3 numerical equality.
+Final post-change focused timing matrix interrupted by owner instruction (exit 130); partial records preserved.
+No complete final-revision speedup claimed.
