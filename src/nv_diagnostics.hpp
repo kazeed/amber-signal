@@ -12,9 +12,9 @@
 
 namespace amber_signal::dsp::nv_detail::diagnostics {
 
-constexpr std::array names{"advance",      "newton",      "evaluation",    "junctions",
-                           "jacobian",     "linear",      "equilibration", "elimination",
-                           "substitution", "backtracking"};
+constexpr std::array names{"advance",      "newton",       "evaluation",    "junctions",
+                           "jacobian",     "linear",       "equilibration", "elimination",
+                           "substitution", "backtracking", "process"};
 enum Phase : std::size_t {
     advance,
     newton,
@@ -25,7 +25,8 @@ enum Phase : std::size_t {
     equilibration,
     elimination,
     substitution,
-    backtracking
+    backtracking,
+    process
 };
 
 struct Recorder {
@@ -38,7 +39,9 @@ struct Recorder {
                                 : static_cast<std::size_t>(std::strtoull(value, nullptr, 10));
     }();
     std::size_t frame{};
+    const bool retry = std::getenv("AMBER_NV_RETRY") != nullptr;
     bool trace{};
+    bool energy_search{};
 
     ~Recorder() {
         if (profile) {

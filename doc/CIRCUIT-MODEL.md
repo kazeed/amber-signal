@@ -55,6 +55,8 @@ See the [AS-02 signal trace and evidence matrix](02-signal-path.md) and its [blo
 
 **AS-18 Phase A observations.** Timing and failure replays of the existing isolated solver show CPU deadline overruns for high-rate stereo and strong-drive cases, and convergence failures on some lower-rate overload trials. These are native-rate WSL2 measurements with the AS-09 substitute circuit. Production rate conversion, failure recovery and Windows/Cubase acceptance remain open. [AS-18 Phase A performance baseline](18-performance-baseline.md)
 
+**AS-18 Phase B1 observations.** The faster isolated solver preserved the benchmark output and numerical histories under same-build comparison. Trial residuals and corrections identified merit-driven damping during overloaded native-rate bursts and a floating-point-sensitive search plateau in tightened 96 kHz recovery. An offline search retry converged at selected rejected steps with the original charge history and acceptance criteria. The real-time deadline and production convergence gates remain open. [AS-18 Phase B1 solver optimization](18-solver-optimization.md)
+
 **Next dependency.** Use the AS-14 tangent and AS-15 nonlinear reference to compare production integration, aliasing and bounded recovery choices before host performance acceptance. Hardware calibration needs the fitted board revision, C12/C13/C17, BC184C device evidence, and measured N–V, bias and NV source/load. Before extending the comparison to A/B-to-D, characterize TF10015 and the EK20149 settings and their actual secondary loading. [AS-04 evidence priorities](04-component-model.md#remaining-evidence-by-impact) · [TF10015 measurements, Issue #37](https://github.com/kazeed/amber-signal/issues/37)
 
 ## V1 scope and acceptance

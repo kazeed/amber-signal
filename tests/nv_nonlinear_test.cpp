@@ -155,6 +155,7 @@ void overload_regions() {
     for (auto method : {NvIntegration::backward_euler, NvIntegration::trapezoidal}) {
         NvSolverOptions options;
         options.integration = method;
+        const auto device_bias = nv_detail::device_bias(bias);
         nv_detail::NvState state;
         state.accepted_gain = NvGain::shunt_120_ohms;
         double negative_peak{}, positive_peak{};
@@ -163,8 +164,8 @@ void overload_regions() {
             const double level = 0.5 * std::min(1.0, static_cast<double>(sample) / 96.0);
             const double input =
                 level * std::sin(2 * std::numbers::pi * static_cast<double>(sample) / 96.0);
-            const auto report =
-                nv_detail::advance(state, bias, input, NvGain::shunt_120_ohms, 96000, options);
+            const auto report = nv_detail::advance(state, device_bias, input,
+                                                   NvGain::shunt_120_ohms, 96000, options);
             require(report.status == NvStepStatus::converged && report.scaled_residual <= 1,
                     "matched-step overload convergence");
             const auto voltage = [&state, &bias](nv_detail::Node n) {
@@ -250,28 +251,29 @@ void partition_and_failure() {
 
     Vector bias{};
     require(nv_detail::solve_bias(bias).status == NvStepStatus::converged, "bias for state check");
+    const auto device_bias = nv_detail::device_bias(bias);
     nv_detail::NvState accepted;
     const auto defaults = NvSolverOptions{};
-    require(nv_detail::advance(accepted, bias, 0.01, NvGain::open, 96000, defaults).status ==
+    require(nv_detail::advance(accepted, device_bias, 0.01, NvGain::open, 96000, defaults).status ==
                 NvStepStatus::converged,
             "initial nonzero history");
     const auto before = accepted;
-    require(
-        nv_detail::advance(accepted, bias, 0.5, NvGain::shunt_120_ohms, 96000, options).status ==
-                NvStepStatus::iteration_limit &&
-            accepted.voltage == before.voltage && accepted.charge == before.charge &&
-            accepted.charge_current == before.charge_current &&
-            accepted.accepted_gain == before.accepted_gain && accepted.restart,
-        "failed switch committed electrical history");
+    require(nv_detail::advance(accepted, device_bias, 0.5, NvGain::shunt_120_ohms, 96000, options)
+                        .status == NvStepStatus::iteration_limit &&
+                accepted.voltage == before.voltage && accepted.charge == before.charge &&
+                accepted.charge_current == before.charge_current &&
+                accepted.accepted_gain == before.accepted_gain && accepted.restart,
+            "failed switch committed electrical history");
     auto be = defaults;
     be.integration = NvIntegration::backward_euler;
     auto expected = before;
-    require(nv_detail::advance(expected, bias, 0.02, NvGain::shunt_120_ohms, 96000, be).status ==
-                    NvStepStatus::converged &&
-                nv_detail::advance(accepted, bias, 0.02, NvGain::shunt_120_ohms, 96000, defaults)
-                        .status == NvStepStatus::converged &&
-                accepted.voltage == expected.voltage && accepted.charge == expected.charge,
-            "switch/restart does not use accepted charge in backward Euler");
+    require(
+        nv_detail::advance(expected, device_bias, 0.02, NvGain::shunt_120_ohms, 96000, be).status ==
+                NvStepStatus::converged &&
+            nv_detail::advance(accepted, device_bias, 0.02, NvGain::shunt_120_ohms, 96000, defaults)
+                    .status == NvStepStatus::converged &&
+            accepted.voltage == expected.voltage && accepted.charge == expected.charge,
+        "switch/restart does not use accepted charge in backward Euler");
 
     const std::array invalid{std::numeric_limits<double>::quiet_NaN(), 0.0};
     require(mono(processor, invalid, output).non_finite_inputs == 1 && output[0] == 0,

@@ -63,3 +63,9 @@ option(AMBER_NV_DIAGNOSTICS "Instrument the offline NV solver (timers and target
 if(AMBER_NV_DIAGNOSTICS)
     target_compile_definitions(amber_signal_dsp PRIVATE AMBER_NV_DIAGNOSTICS)
 endif()
+
+add_executable(amber_signal_nv_solver_checks EXCLUDE_FROM_ALL tools/benchmark/nv_solver_checks.cpp)
+target_include_directories(amber_signal_nv_solver_checks PRIVATE src)
+target_link_libraries(amber_signal_nv_solver_checks PRIVATE amber_signal_dsp)
+set_target_properties(amber_signal_nv_solver_checks PROPERTIES CXX_EXTENSIONS OFF)
+amber_signal_enable_warnings(amber_signal_nv_solver_checks)

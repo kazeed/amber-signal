@@ -40,7 +40,7 @@ def metrics(case):
     return result
 
 
-def compare(reference, candidate, allowance):
+def compare(reference, candidate, allowance, exact_numerics=False):
     env, baseline = load(reference)
     current_env, current = load(candidate)
     differences = [field for field in ENV_FIELDS if env.get(field) != current_env.get(field)]
@@ -48,6 +48,8 @@ def compare(reference, candidate, allowance):
         raise ValueError("machine/build metadata differs: " + ", ".join(differences))
 
     failed = []
+    if exact_numerics:
+        failed.extend(f"unexpected case {key}" for key in current if key not in baseline)
     for key, old in baseline.items():
         new = current.get(key)
         if new is None:
@@ -57,6 +59,10 @@ def compare(reference, candidate, allowance):
                 new["output_digest"] != old["output_digest"] or
                 new["numerics"]["status_counts"] != old["numerics"]["status_counts"]):
             failed.append(f"deterministic output or failure counts changed {key}")
+        if exact_numerics and new["numerics"] != old["numerics"]:
+            changed = sorted(field for field in old["numerics"].keys() | new["numerics"].keys()
+                             if old["numerics"].get(field) != new["numerics"].get(field))
+            failed.append(f"numerical replay changed {key}: {', '.join(changed)}")
         if old["render_status"] != "converged" or new["render_status"] != "converged":
             continue
         actual = metrics(new)
@@ -76,11 +82,13 @@ def main():
     parser.add_argument("candidate", type=Path)
     parser.add_argument("--allow-increase", type=float, required=True,
                         help="machine-local fraction, for example 0.15 for 15%%")
+    parser.add_argument("--exact-numerics", action="store_true",
+                        help="require equality of all recorded replay diagnostics and case keys")
     args = parser.parse_args()
     if not math.isfinite(args.allow_increase) or args.allow_increase < 0:
         parser.error("--allow-increase must be finite and nonnegative")
     try:
-        return int(compare(args.baseline, args.candidate, args.allow_increase))
+        return int(compare(args.baseline, args.candidate, args.allow_increase, args.exact_numerics))
     except (ValueError, StopIteration, KeyError) as error:
         parser.error(str(error))
 

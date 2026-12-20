@@ -3,6 +3,10 @@
 #include "nv_circuit.hpp"
 #include "nv_processing_detail.hpp"
 
+#if defined(AMBER_NV_DIAGNOSTICS)
+#include "nv_diagnostics.hpp"
+#endif
+
 #include <cmath>
 
 namespace amber_signal::dsp {
@@ -20,7 +24,7 @@ NvStatus NvNonlinearProcessor::prepare(double sample_rate, ChannelLayout layout,
     if (nv_detail::solve_bias(bias).status != NvStepStatus::converged) {
         return NvStatus::preparation_failed;
     }
-    bias_ = bias;
+    bias_ = nv_detail::device_bias(bias);
     options_ = options;
     rate_ = sample_rate;
     channels_ = static_cast<std::size_t>(layout);
@@ -55,6 +59,9 @@ std::optional<NvStepReport> NvNonlinearProcessor::last_step(std::size_t channel)
 NvProcessResult NvNonlinearProcessor::process(std::span<const InputChannel> input,
                                               std::span<const OutputChannel> output,
                                               std::span<const NvGainEvent> events) noexcept {
+#if defined(AMBER_NV_DIAGNOSTICS)
+    nv_detail::diagnostics::Timer timer{nv_detail::diagnostics::process};
+#endif
     if (channels_ == 0) {
         return {NvStatus::not_prepared};
     }

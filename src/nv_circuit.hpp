@@ -49,7 +49,8 @@ struct NvEquations {
 [[nodiscard]] NvStepReport solve_bias(Vector& voltage) noexcept;
 [[nodiscard]] double supply_current(const Vector& voltage) noexcept;
 [[nodiscard]] NvEquations linearize(const Vector& voltage, NvGain gain, double drive = 0) noexcept;
-[[nodiscard]] NvStepReport advance(NvState& state, const Vector& bias, double drive, NvGain gain,
+[[nodiscard]] NvBias device_bias(const Vector& operating_point) noexcept;
+[[nodiscard]] NvStepReport advance(NvState& state, const NvBias& bias, double drive, NvGain gain,
                                    double rate, const NvSolverOptions& options,
                                    const ChargeSensitivity& sensitivity = {}) noexcept;
 

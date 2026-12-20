@@ -94,6 +94,7 @@ void transient(const Vector& operating_point, std::string_view kind, double rate
         std::fill(sensitivity.multiplier.begin() + 10, sensitivity.multiplier.end(), 1.1);
     }
     const auto count = static_cast<std::size_t>(std::llround(duration * rate));
+    const auto bias = device_bias(operating_point);
     NvState state;
     state.accepted_gain = gain;
     std::cout << "t,g,u,p,status,solves,backtracks,kcl,scaled,pivot,growth,linear_error";
@@ -114,8 +115,7 @@ void transient(const Vector& operating_point, std::string_view kind, double rate
         } else if (kind == "edge") {
             input = time < 0.002 ? 0 : (time < 0.005 ? amplitude : (time < 0.008 ? -amplitude : 0));
         }
-        const auto report =
-            advance(state, operating_point, input, gain, rate, options, sensitivity);
+        const auto report = advance(state, bias, input, gain, rate, options, sensitivity);
         std::cout << time << ',' << input << ',' << state.voltage[u] << ',' << state.voltage[p]
                   << ',' << static_cast<int>(report.status) << ',' << report.solves << ','
                   << report.backtracks << ',' << report.max_residual_a << ','

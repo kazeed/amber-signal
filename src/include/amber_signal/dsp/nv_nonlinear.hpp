@@ -36,6 +36,17 @@ struct NvStepReport {
 
 namespace nv_detail {
 
+struct NvDeviceBias {
+    double be{};
+    double bc{};
+    double collector{};
+    double base{};
+    double qbe{};
+    double qbc{};
+};
+
+using NvBias = std::array<NvDeviceBias, 3>;
+
 // Fixed workspaces, stored inline. Charge history is one entry per physical
 // charge branch, in C and A respectively, rather than one per nodal row.
 struct NvState {
@@ -68,7 +79,7 @@ class NvNonlinearProcessor {
     [[nodiscard]] std::optional<NvStepReport> last_step(std::size_t channel) const noexcept;
 
   private:
-    std::array<double, 18> bias_{};
+    nv_detail::NvBias bias_{};
     std::array<nv_detail::NvState, 2> state_{};
     NvSolverOptions options_{};
     double rate_{};
