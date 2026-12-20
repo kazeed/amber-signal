@@ -35,9 +35,10 @@ The DSP core builds and tests independently of plugin frameworks and SDKs. Adapt
 | --- | --- |
 | Completed | Historical source inventory and signal-path analysis, approved preliminary V1 scope and acceptance framework, portable C++20 build, CTest, dependency and licensing policy, GitHub Actions CI, and the isolated NV ngspice reference, linear characterization and nonlinear circuit formulation. Transformer research verifies the TF10015 wiring and defines the measurement plan. |
 | Proposed architecture | Charge-based nodal solve with DC and linearized fixed-step evidence for isolated NV. Final numerical choices await nonlinear validation. |
-| Planned | Portable processing and linear primitives, nonlinear solver validation, TF10015 bench characterization, real-time DSP implementation, Windows VST3 integration and Cubase verification, then CLAP integration. |
+| Implemented fixture | Portable mono/stereo processing and the isolated NV small-signal tangent at 44.1, 48, 88.2 and 96 kHz. |
+| Planned | Nonlinear solver implementation and validation, TF10015 bench characterization, real-time DSP implementation, Windows VST3 integration and Cubase verification, then CLAP integration. |
 
-The current library contains a sample-rate validation helper that accepts finite, strictly positive values in hertz. CTest exercises normal and invalid inputs. Amplifier processing and plugin adapters are planned.
+The standalone library contains sample-rate validation and a linear NV bench processor with timed gain events. It processes electrical voltages around the reference bias. Nonlinear amplification, the complete microphone path and plugin adapters are planned.
 
 ## Build and test
 
@@ -63,5 +64,6 @@ Use the `release` preset for a Release build. The development guide covers tool 
 - [BA283/AV NV nonlinear formulation](doc/11-nonlinear-model-and-solver.md) — transistor currents, stored charge, feedback equations and solver diagnostics.
 - [Transformer modelling](doc/12-transformer-modelling.md) — TF10015 and LO1166 evidence, model limits and bench measurement plan.
 - [DSP architecture](doc/13-dsp-architecture.md) — proposed nodal solver, fixed-step evidence and portable processing contracts.
+- [Portable linear DSP](doc/14-linear-dsp.md) — processing API, fixed-step circuit fixture and measured gain and phase.
 
 [MIT license](LICENSE)
