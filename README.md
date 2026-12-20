@@ -66,5 +66,6 @@ Use the `release` preset for a Release build. The development guide covers tool 
 - [DSP architecture](doc/13-dsp-architecture.md) — proposed nodal solver, fixed-step evidence and portable processing contracts.
 - [Portable linear DSP](doc/14-linear-dsp.md) — processing API, fixed-step circuit fixture and measured gain and phase.
 - [Nonlinear NV amplifier](doc/15-nonlinear-amplifier.md) — implicit solver, bias and gain comparisons, clipping and recovery evidence.
+- [Isolated NV performance baseline](doc/18-performance-baseline.md) — reproducible CPU, convergence and deadline measurements before host integration.
 
 [MIT license](LICENSE)
