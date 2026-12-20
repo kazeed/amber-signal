@@ -45,6 +45,10 @@ struct NvEquations {
     Matrix capacitance{};
 };
 
+// Private offline linear-kernel comparison entry; uses the same Newton implementation.
+[[nodiscard]] bool solve_linear_system(Matrix matrix, Vector rhs, Vector& solution,
+                                       NvStepReport& report, NvLinearSolve method) noexcept;
+
 [[nodiscard]] bool valid_options(const NvSolverOptions& options) noexcept;
 [[nodiscard]] NvStepReport solve_bias(Vector& voltage) noexcept;
 [[nodiscard]] double supply_current(const Vector& voltage) noexcept;

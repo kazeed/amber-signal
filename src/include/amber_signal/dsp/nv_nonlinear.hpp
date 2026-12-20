@@ -15,6 +15,9 @@ enum class NvIntegration { backward_euler, trapezoidal };
 // same implicit equations and final KCL and voltage-correction tests.
 enum class NvSearch { weighted_max, absolute_energy, balanced_armijo };
 
+// Research alternative: skip only exactly zero elimination multipliers.
+enum class NvLinearSolve { dense, exact_zero };
+
 struct NvSolverOptions {
     NvIntegration integration{NvIntegration::trapezoidal};
     unsigned max_iterations{24};
@@ -24,6 +27,7 @@ struct NvSolverOptions {
     double voltage_absolute{2e-12};
     double voltage_relative{1e-8};
     NvSearch search{NvSearch::weighted_max};
+    NvLinearSolve linear_solve{NvLinearSolve::dense};
 };
 
 enum class NvStepStatus { converged, model_domain, singular, no_descent, iteration_limit };

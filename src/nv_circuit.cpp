@@ -380,8 +380,10 @@ double norm(const Vector& x) noexcept {
     return result;
 }
 
-bool solve_linear(Matrix matrix, Vector rhs, Vector& solution, NvStepReport& report) noexcept {
+bool solve_linear(Matrix matrix, Vector rhs, Vector& solution, NvStepReport& report,
+                  NvLinearSolve method = NvLinearSolve::dense) noexcept {
     NV_DIAGNOSTIC(diagnostics::Timer linear_timer{diagnostics::linear};)
+    NV_DIAGNOSTIC(diagnostics::structure(matrix, false, true);)
     Vector column_scale{};
     {
         NV_DIAGNOSTIC(diagnostics::Timer phase{diagnostics::equilibration};)
@@ -408,6 +410,7 @@ bool solve_linear(Matrix matrix, Vector rhs, Vector& solution, NvStepReport& rep
         }
     }
 
+    NV_DIAGNOSTIC(diagnostics::structure(matrix, false);)
     const Matrix original = matrix;
     const Vector original_rhs = rhs;
     {
@@ -416,11 +419,15 @@ bool solve_linear(Matrix matrix, Vector rhs, Vector& solution, NvStepReport& rep
         Vector column_growth{};
         for (std::size_t k = 0; k < nodes; ++k) {
             std::size_t pivot = k;
-            for (std::size_t row = k + 1; row < nodes; ++row) {
-                if (std::abs(matrix[row][k]) > std::abs(matrix[pivot][k])) {
-                    pivot = row;
+            {
+                NV_DIAGNOSTIC(diagnostics::Timer pivot_timer{diagnostics::pivot_selection};)
+                for (std::size_t row = k + 1; row < nodes; ++row) {
+                    if (std::abs(matrix[row][k]) > std::abs(matrix[pivot][k])) {
+                        pivot = row;
+                    }
                 }
             }
+            NV_DIAGNOSTIC(diagnostics::pivot(k, pivot);)
             const double diagonal = matrix[pivot][k];
             report.min_scaled_pivot = std::min(report.min_scaled_pivot, std::abs(diagonal));
             if (!(std::abs(diagonal) > nodes * std::numeric_limits<double>::epsilon()) ||
@@ -430,7 +437,14 @@ bool solve_linear(Matrix matrix, Vector rhs, Vector& solution, NvStepReport& rep
             }
             std::swap(matrix[k], matrix[pivot]);
             std::swap(rhs[k], rhs[pivot]);
+            NV_DIAGNOSTIC(diagnostics::Timer factor_timer{diagnostics::factorization};)
             for (std::size_t row = k + 1; row < nodes; ++row) {
+                // No threshold: preserve every nonzero coupling and full pivot search.
+                // An unchanged entry was either <= 1 after scaling or already
+                // recorded by an earlier update, so growth maxima remain valid.
+                if (method == NvLinearSolve::exact_zero && matrix[row][k] == 0.0) {
+                    continue;
+                }
                 const double factor = matrix[row][k] / diagonal;
                 for (std::size_t column = k + 1; column < nodes; ++column) {
                     matrix[row][column] -= factor * matrix[k][column];
@@ -441,6 +455,7 @@ bool solve_linear(Matrix matrix, Vector rhs, Vector& solution, NvStepReport& rep
             }
         }
         report.pivot_growth = std::max(report.pivot_growth, norm(column_growth));
+        NV_DIAGNOSTIC(diagnostics::structure(matrix, true);)
     }
     {
         NV_DIAGNOSTIC(diagnostics::Timer phase{diagnostics::substitution};)
@@ -454,6 +469,7 @@ bool solve_linear(Matrix matrix, Vector rhs, Vector& solution, NvStepReport& rep
             }
         }
     }
+    NV_DIAGNOSTIC(diagnostics::Timer verification_timer{diagnostics::verification};)
     double residual{};
     double operator_norm{};
     for (std::size_t row = 0; row < nodes; ++row) {
@@ -555,7 +571,8 @@ NvStepReport solve(const Problem& problem, Vector& x, Evaluation& accepted,
         }
         Vector correction{};
         ++report.solves;
-        if (!solve_linear(jacobian(problem, trial), rhs, correction, report)) {
+        if (!solve_linear(jacobian(problem, trial), rhs, correction, report,
+                          options.linear_solve)) {
             report.status = NvStepStatus::singular;
             return report;
         }
@@ -637,7 +654,16 @@ Problem step_problem(const NvState& state, const NvBias& bias, double drive, NvG
 
 } // namespace
 
+bool solve_linear_system(Matrix matrix, Vector rhs, Vector& solution, NvStepReport& report,
+                         NvLinearSolve method) noexcept {
+    return solve_linear(matrix, rhs, solution, report, method);
+}
+
 bool valid_options(const NvSolverOptions& options) noexcept {
+    if (options.linear_solve != NvLinearSolve::dense &&
+        options.linear_solve != NvLinearSolve::exact_zero) {
+        return false;
+    }
     const auto positive = [](double value) { return value > 0 && value <= 1; };
     return (options.search == NvSearch::weighted_max ||
             options.search == NvSearch::absolute_energy ||
@@ -766,7 +792,8 @@ NvStepAudit audit_step(const NvState& prior, const NvState& accepted, const NvBi
     }
     NvStepReport diagnostics;
     Vector correction{};
-    if (!solve_linear(jacobian(problem, result), rhs, correction, diagnostics)) {
+    if (!solve_linear(jacobian(problem, result), rhs, correction, diagnostics,
+                      options.linear_solve)) {
         audit.scaled_correction = std::numeric_limits<double>::infinity();
         return audit;
     }

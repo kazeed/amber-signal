@@ -187,7 +187,8 @@ void overload_regions() {
     }
 }
 
-void partition_and_failure(NvSearch search = NvSearch::weighted_max) {
+void partition_and_failure(NvSearch search = NvSearch::weighted_max,
+                           NvLinearSolve linear = NvLinearSolve::dense) {
     NvNonlinearProcessor processor;
     require(mono(processor, {}, {}).status == NvStatus::not_prepared, "unprepared process");
     require(processor.prepare(192000, ChannelLayout::stereo, NvGain::open) ==
@@ -195,6 +196,7 @@ void partition_and_failure(NvSearch search = NvSearch::weighted_max) {
             "diagnostic rates are not exposed by the public processor");
     auto options = NvSolverOptions{};
     options.search = search;
+    options.linear_solve = linear;
     options.max_iterations = 33;
     require(processor.prepare(96000, ChannelLayout::mono, NvGain::open, options) ==
                 NvStatus::invalid_configuration,
@@ -335,5 +337,9 @@ int main() {
     partition_and_failure();
     partition_and_failure(NvSearch::absolute_energy);
     partition_and_failure(NvSearch::balanced_armijo);
+    for (auto search :
+         {NvSearch::weighted_max, NvSearch::absolute_energy, NvSearch::balanced_armijo}) {
+        partition_and_failure(search, NvLinearSolve::exact_zero);
+    }
     corrected_burst_searches();
 }
