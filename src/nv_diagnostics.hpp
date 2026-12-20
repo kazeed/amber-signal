@@ -41,7 +41,6 @@ struct Recorder {
     std::size_t frame{};
     const bool retry = std::getenv("AMBER_NV_RETRY") != nullptr;
     bool trace{};
-    bool energy_search{};
 
     ~Recorder() {
         if (profile) {

@@ -21,7 +21,7 @@ def load(path):
         index = {}
         for line in stream:
             case = json.loads(line)
-            key = tuple(case[field] for field in CASE_FIELDS)
+            key = (*(case[field] for field in CASE_FIELDS), case.get("search", "weighted"))
             if case["type"] != "case" or key in index:
                 raise ValueError(f"{path}: unexpected or repeated case {key}")
             index[key] = case
@@ -63,7 +63,7 @@ def compare(reference, candidate, allowance, exact_numerics=False):
             changed = sorted(field for field in old["numerics"].keys() | new["numerics"].keys()
                              if old["numerics"].get(field) != new["numerics"].get(field))
             failed.append(f"numerical replay changed {key}: {', '.join(changed)}")
-        if old["render_status"] != "converged" or new["render_status"] != "converged":
+        if allowance is None or old["render_status"] != "converged" or new["render_status"] != "converged":
             continue
         actual = metrics(new)
         for label, expected in metrics(old).items():
@@ -80,12 +80,14 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("baseline", type=Path)
     parser.add_argument("candidate", type=Path)
-    parser.add_argument("--allow-increase", type=float, required=True,
+    timing = parser.add_mutually_exclusive_group(required=True)
+    timing.add_argument("--allow-increase", type=float,
                         help="machine-local fraction, for example 0.15 for 15%%")
+    timing.add_argument("--numerics-only", action="store_true", help="skip timing comparisons")
     parser.add_argument("--exact-numerics", action="store_true",
                         help="require equality of all recorded replay diagnostics and case keys")
     args = parser.parse_args()
-    if not math.isfinite(args.allow_increase) or args.allow_increase < 0:
+    if not args.numerics_only and (not math.isfinite(args.allow_increase) or args.allow_increase < 0):
         parser.error("--allow-increase must be finite and nonnegative")
     try:
         return int(compare(args.baseline, args.candidate, args.allow_increase, args.exact_numerics))

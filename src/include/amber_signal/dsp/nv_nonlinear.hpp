@@ -11,6 +11,10 @@ namespace amber_signal::dsp {
 
 enum class NvIntegration { backward_euler, trapezoidal };
 
+// The energy policies are opt-in research comparisons. All policies use the
+// same implicit equations and final KCL and voltage-correction tests.
+enum class NvSearch { weighted_max, absolute_energy, balanced_armijo };
+
 struct NvSolverOptions {
     NvIntegration integration{NvIntegration::trapezoidal};
     unsigned max_iterations{24};
@@ -19,6 +23,7 @@ struct NvSolverOptions {
     double current_relative{1e-8};
     double voltage_absolute{2e-12};
     double voltage_relative{1e-8};
+    NvSearch search{NvSearch::weighted_max};
 };
 
 enum class NvStepStatus { converged, model_domain, singular, no_descent, iteration_limit };

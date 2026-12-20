@@ -73,12 +73,15 @@ double burst_envelope(double time, double peak) {
 }
 
 void transient(const Vector& operating_point, std::string_view kind, double rate, NvGain gain,
-               double amplitude, const NvSolverOptions& options, std::string_view variant) {
+               double amplitude, const NvSolverOptions& options, std::string_view variant,
+               bool state_trace) {
     double duration = 0.05;
     double frequency = 1000;
     ChargeSensitivity sensitivity;
     if (kind == "burst") {
         duration = variant == "long" ? 1.5 : 0.4;
+    } else if (kind == "automation") {
+        duration = 0.1;
     } else if (kind == "parity") {
         duration = 0.25;
     } else if (kind == "alias") {
@@ -105,7 +108,19 @@ void transient(const Vector& operating_point, std::string_view kind, double rate
         }
         std::cout << ",qbe4,qbc4,qbe5,qbc5,qbe6,qbc6";
     }
+    if (state_trace) {
+        std::cout
+            << ",gain,accepted_gain,restart,scaled_kcl_audit,scaled_correction_audit,history_ok";
+        for (std::size_t i = 0; i < Vector{}.size(); ++i) {
+            std::cout << ",x" << i;
+        }
+        for (std::size_t i = 0; i < Charges{}.size(); ++i) {
+            std::cout << ",charge" << i << ",current" << i;
+        }
+    }
     std::cout << '\n';
+    std::size_t gain_event{};
+    const auto interval = static_cast<std::size_t>(rate * 0.003);
     for (std::size_t i = 0; i < count; ++i) {
         const double time = static_cast<double>(i) / rate;
         double input = amplitude * std::sin(2 * std::numbers::pi * frequency * time);
@@ -115,6 +130,10 @@ void transient(const Vector& operating_point, std::string_view kind, double rate
         } else if (kind == "edge") {
             input = time < 0.002 ? 0 : (time < 0.005 ? amplitude : (time < 0.008 ? -amplitude : 0));
         }
+        if (kind == "automation" && i >= 17 && (i - 17) % interval == 0) {
+            gain = static_cast<NvGain>(gain_event++ % 3);
+        }
+        const auto prior = state_trace ? state : NvState{};
         const auto report = advance(state, bias, input, gain, rate, options, sensitivity);
         std::cout << time << ',' << input << ',' << state.voltage[u] << ',' << state.voltage[p]
                   << ',' << static_cast<int>(report.status) << ',' << report.solves << ','
@@ -138,6 +157,27 @@ void transient(const Vector& operating_point, std::string_view kind, double rate
                 std::cout << ',' << stored;
             }
         }
+        if (state_trace) {
+            NvStepAudit audit{};
+            if (report.status == NvStepStatus::converged) {
+                audit = audit_step(prior, state, bias, input, gain, rate, options, sensitivity);
+            } else {
+                audit.history_matches = state.voltage == prior.voltage &&
+                                        state.charge == prior.charge &&
+                                        state.charge_current == prior.charge_current &&
+                                        state.accepted_gain == prior.accepted_gain && state.restart;
+            }
+            std::cout << ',' << static_cast<int>(gain) << ','
+                      << static_cast<int>(state.accepted_gain) << ',' << state.restart << ','
+                      << audit.scaled_kcl << ',' << audit.scaled_correction << ','
+                      << audit.history_matches;
+            for (double voltage : state.voltage) {
+                std::cout << ',' << voltage;
+            }
+            for (std::size_t branch = 0; branch < state.charge.size(); ++branch) {
+                std::cout << ',' << state.charge[branch] << ',' << state.charge_current[branch];
+            }
+        }
         std::cout << '\n';
     }
 }
@@ -154,9 +194,9 @@ int main(int argc, char** argv) {
         ac(operating_point);
         return EXIT_SUCCESS;
     }
-    if (argc != 9) {
+    if (argc != 9 && argc != 10) {
         std::cerr << "usage: nv_solver_probe ac | KIND RATE GAIN(0..2) (be|trap) PEAK TOL_SCALE "
-                     "BACKTRACKS VARIANT\n";
+                     "BACKTRACKS VARIANT [weighted|energy|balanced]\n";
         return EXIT_FAILURE;
     }
     try {
@@ -172,7 +212,7 @@ int main(int argc, char** argv) {
             !(tolerance > 0 && tolerance <= 100) || backtracks < 0 || backtracks > 12 ||
             (method != "be" && method != "trap") ||
             (kind != "burst" && kind != "parity" && kind != "tone" && kind != "edge" &&
-             kind != "alias") ||
+             kind != "alias" && kind != "automation") ||
             (variant != "intact" && variant != "long" && variant != "C13" && variant != "C17" &&
              variant != "qbc5" && variant != "junction")) {
             return EXIT_FAILURE;
@@ -185,7 +225,18 @@ int main(int argc, char** argv) {
         options.voltage_absolute *= tolerance;
         options.voltage_relative *= tolerance;
         options.max_backtracks = static_cast<unsigned>(backtracks);
-        transient(operating_point, kind, rate, static_cast<NvGain>(gain), peak, options, variant);
+        if (argc == 10) {
+            const std::string_view search{argv[9]};
+            if (search == "energy") {
+                options.search = NvSearch::absolute_energy;
+            } else if (search == "balanced") {
+                options.search = NvSearch::balanced_armijo;
+            } else if (search != "weighted") {
+                return EXIT_FAILURE;
+            }
+        }
+        transient(operating_point, kind, rate, static_cast<NvGain>(gain), peak, options, variant,
+                  argc == 10);
     } catch (const std::exception& error) {
         std::cerr << error.what() << '\n';
         return EXIT_FAILURE;

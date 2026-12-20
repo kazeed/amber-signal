@@ -54,6 +54,18 @@ struct NvEquations {
                                    double rate, const NvSolverOptions& options,
                                    const ChargeSensitivity& sensitivity = {}) noexcept;
 
+// Offline verification of the committed state against the original implicit step.
+struct NvStepAudit {
+    double scaled_kcl;
+    double scaled_correction;
+    bool history_matches;
+};
+
+[[nodiscard]] NvStepAudit audit_step(const NvState& prior, const NvState& accepted,
+                                     const NvBias& bias, double drive, NvGain gain, double rate,
+                                     const NvSolverOptions& options,
+                                     const ChargeSensitivity& sensitivity = {}) noexcept;
+
 } // namespace amber_signal::dsp::nv_detail
 
 #endif

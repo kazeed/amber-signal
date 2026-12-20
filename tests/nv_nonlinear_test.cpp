@@ -187,18 +187,20 @@ void overload_regions() {
     }
 }
 
-void partition_and_failure() {
+void partition_and_failure(NvSearch search = NvSearch::weighted_max) {
     NvNonlinearProcessor processor;
     require(mono(processor, {}, {}).status == NvStatus::not_prepared, "unprepared process");
     require(processor.prepare(192000, ChannelLayout::stereo, NvGain::open) ==
                 NvStatus::unsupported_rate,
             "diagnostic rates are not exposed by the public processor");
     auto options = NvSolverOptions{};
+    options.search = search;
     options.max_iterations = 33;
     require(processor.prepare(96000, ChannelLayout::mono, NvGain::open, options) ==
                 NvStatus::invalid_configuration,
             "hard solver limit");
-    require(processor.prepare(96000, ChannelLayout::stereo, NvGain::open) == NvStatus::ok,
+    options.max_iterations = NvSolverOptions{}.max_iterations;
+    require(processor.prepare(96000, ChannelLayout::stereo, NvGain::open, options) == NvStatus::ok,
             "stereo prepare");
     std::array<double, 96> signal{};
     for (std::size_t i = 0; i < signal.size(); ++i) {
@@ -253,7 +255,8 @@ void partition_and_failure() {
     require(nv_detail::solve_bias(bias).status == NvStepStatus::converged, "bias for state check");
     const auto device_bias = nv_detail::device_bias(bias);
     nv_detail::NvState accepted;
-    const auto defaults = NvSolverOptions{};
+    NvSolverOptions defaults{};
+    defaults.search = search;
     require(nv_detail::advance(accepted, device_bias, 0.01, NvGain::open, 96000, defaults).status ==
                 NvStepStatus::converged,
             "initial nonzero history");
@@ -264,6 +267,18 @@ void partition_and_failure() {
                 accepted.charge_current == before.charge_current &&
                 accepted.accepted_gain == before.accepted_gain && accepted.restart,
             "failed switch committed electrical history");
+    for (unsigned attempt = 0; attempt < 32; ++attempt) {
+        const auto report =
+            nv_detail::advance(accepted, device_bias, std::numeric_limits<double>::max(),
+                               NvGain::shunt_120_ohms, 96000, defaults);
+        require(report.status != NvStepStatus::converged &&
+                    report.solves <= defaults.max_iterations &&
+                    report.backtracks <= defaults.max_iterations * defaults.max_backtracks &&
+                    accepted.voltage == before.voltage && accepted.charge == before.charge &&
+                    accepted.charge_current == before.charge_current &&
+                    accepted.accepted_gain == before.accepted_gain && accepted.restart,
+                "sustained failed step changed accepted history");
+    }
     auto be = defaults;
     be.integration = NvIntegration::backward_euler;
     auto expected = before;
@@ -280,6 +295,37 @@ void partition_and_failure() {
             "nonfinite sample substituted and counted");
 }
 
+void corrected_burst_searches() {
+    Vector voltage{};
+    require(nv_detail::solve_bias(voltage).status == NvStepStatus::converged, "burst DC bias");
+    const auto bias = nv_detail::device_bias(voltage);
+    constexpr double rate = 48000;
+    constexpr auto gain = NvGain::shunt_120_ohms;
+    for (auto search : {NvSearch::absolute_energy, NvSearch::balanced_armijo}) {
+        NvSolverOptions options{};
+        options.search = search;
+        nv_detail::NvState state{};
+        state.accepted_gain = gain;
+        for (std::size_t frame = 0; frame < 19200; ++frame) {
+            const double time = static_cast<double>(frame) / rate;
+            const double envelope =
+                std::clamp(std::min((time - 0.050) * 1000, (0.151 - time) * 1000), 0.0, 1.0);
+            const double drive =
+                (0.0001 + envelope * (0.5 - 0.0001)) * std::sin(2 * std::numbers::pi * 1000 * time);
+            const auto prior = state;
+            const auto report = nv_detail::advance(state, bias, drive, gain, rate, options);
+            require(report.status == NvStepStatus::converged &&
+                        report.solves <= options.max_iterations &&
+                        report.backtracks <= options.max_iterations * options.max_backtracks,
+                    "opt-in search failed the complete nominal 48 kHz corrected burst");
+            const auto audit =
+                nv_detail::audit_step(prior, state, bias, drive, gain, rate, options);
+            require(audit.history_matches && audit.scaled_kcl <= 1 && audit.scaled_correction <= 1,
+                    "opt-in search committed a state outside the original step contract");
+        }
+    }
+}
+
 } // namespace
 
 int main() {
@@ -287,4 +333,7 @@ int main() {
     tangent_and_reset();
     overload_regions();
     partition_and_failure();
+    partition_and_failure(NvSearch::absolute_energy);
+    partition_and_failure(NvSearch::balanced_armijo);
+    corrected_burst_searches();
 }

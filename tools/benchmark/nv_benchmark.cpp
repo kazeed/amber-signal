@@ -71,6 +71,7 @@ using Outputs = std::array<NvNonlinearProcessor::OutputChannel, 2>;
 constexpr std::array rates{44100, 48000, 88200, 96000};
 constexpr std::array blocks{1, 32, 64, 128, 256, 512, 1024};
 constexpr std::array gain_names{"open", "330", "120"};
+constexpr std::array search_names{"weighted", "energy", "balanced"};
 constexpr std::array status_names{"converged", "model_domain", "singular", "no_descent",
                                   "iteration_limit"};
 
@@ -85,7 +86,9 @@ enum class Signal {
     recovery,
     automation,
     stress,
-    failure
+    failure,
+    edge,
+    sustained_failure
 };
 
 struct Stimulus {
@@ -95,12 +98,19 @@ struct Stimulus {
     double seconds;
 };
 constexpr std::array stimuli{
-    Stimulus{"silence", 0, 0, 0.1},          Stimulus{"subnormal", 1e-308, 1000, 0.1},
-    Stimulus{"tiny", 1e-9, 1000, 0.1},       Stimulus{"sine", 100e-6, 1000, 0.1},
-    Stimulus{"moderate", 0.05, 1000, 0.1},   Stimulus{"saturation", 0.5, 1000, 0.1},
-    Stimulus{"burst", 0.5, 1000, 0.4},       Stimulus{"recovery", 0.5, 1000, 1.5},
-    Stimulus{"automation", 0.02, 1000, 0.1}, Stimulus{"stress", 0.3, 7000, 0.25},
+    Stimulus{"silence", 0, 0, 0.1},
+    Stimulus{"subnormal", 1e-308, 1000, 0.1},
+    Stimulus{"tiny", 1e-9, 1000, 0.1},
+    Stimulus{"sine", 100e-6, 1000, 0.1},
+    Stimulus{"moderate", 0.05, 1000, 0.1},
+    Stimulus{"saturation", 0.5, 1000, 0.1},
+    Stimulus{"burst", 0.5, 1000, 0.4},
+    Stimulus{"recovery", 0.5, 1000, 1.5},
+    Stimulus{"automation", 0.02, 1000, 0.1},
+    Stimulus{"stress", 0.3, 7000, 0.25},
     Stimulus{"failure", 100e-6, 1000, 0.05},
+    Stimulus{"edge", 0.02, 0, 0.05},
+    Stimulus{"sustained_failure", 100e-6, 1000, 0.05},
 };
 
 struct Config {
@@ -110,6 +120,7 @@ struct Config {
     Signal signal{Signal::sine};
     NvGain gain{NvGain::shunt_120_ohms};
     NvIntegration method{NvIntegration::trapezoidal};
+    NvSearch search{NvSearch::weighted_max};
     unsigned backtracks{10};
     double tolerance{1};
     double seconds{};
@@ -252,6 +263,10 @@ double value_at(const Config& c, std::size_t frame) {
         const double fraction =
             std::clamp(std::min((t - 0.050) * 1000, (0.151 - t) * 1000), 0.0, 1.0);
         peak = 0.0001 + fraction * (peak - 0.0001);
+    } else if (c.signal == Signal::edge) {
+        return t < 0.002 ? 0 : (t < 0.005 ? peak : (t < 0.008 ? -peak : 0));
+    } else if (c.signal == Signal::sustained_failure && t >= 0.002 && t < 0.022) {
+        return std::numeric_limits<double>::max();
     } else if (c.signal == Signal::failure && frame >= static_cast<std::size_t>(c.rate / 500) &&
                frame < static_cast<std::size_t>(c.rate / 500 + 3)) {
         return std::numeric_limits<double>::max();
@@ -311,6 +326,7 @@ struct Workload {
 void prepare(NvNonlinearProcessor& engine, const Config& c) {
     NvSolverOptions options;
     options.integration = c.method;
+    options.search = c.search;
     options.max_backtracks = c.backtracks;
     options.current_absolute *= c.tolerance;
     options.current_relative *= c.tolerance;
@@ -347,6 +363,7 @@ struct Failure {
 
 struct Diagnostics {
     std::array<std::size_t, 33> solve_counts{};
+    std::array<std::size_t, 32 * 12 + 1> backtrack_counts{};
     std::array<std::size_t, status_names.size()> statuses{};
     std::vector<Failure> first_failures;
     std::optional<std::size_t> last_failed_frame;
@@ -364,6 +381,7 @@ struct Diagnostics {
     std::size_t non_finite_diagnostics{};
     double min_pivot{1};
     double accepted_residual{};
+    double accepted_scaled{};
     double max_residual{};
     double max_scaled_residual{};
     double backward_error{};
@@ -402,6 +420,7 @@ Diagnostics diagnose(NvNonlinearProcessor& engine, const Config& c, const Worklo
             ++result.solve_counts.at(report.solves);
             ++result.statuses.at(static_cast<std::size_t>(report.status));
             result.backtracks += report.backtracks;
+            ++result.backtrack_counts.at(report.backtracks);
             if (report.solves != 0) {
                 result.min_pivot = std::min(result.min_pivot, report.min_scaled_pivot);
             }
@@ -426,6 +445,7 @@ Diagnostics diagnose(NvNonlinearProcessor& engine, const Config& c, const Worklo
                                                      report.solves, report.max_residual_a});
                 }
             } else {
+                result.accepted_scaled = std::max(result.accepted_scaled, report.scaled_residual);
                 result.accepted_residual =
                     std::max(result.accepted_residual, report.max_residual_a);
                 if (failure_run[ch] != 0) {
@@ -496,6 +516,8 @@ void report(const Config& c, const Workload& work, const Diagnostics& diag,
     write_json_string(gain_names.at(static_cast<std::size_t>(c.gain)));
     std::cout << ",\"method\":";
     write_json_string(c.method == NvIntegration::backward_euler ? "be" : "trap");
+    std::cout << ",\"search\":";
+    write_json_string(search_names.at(static_cast<std::size_t>(c.search)));
     std::cout << ",\"tolerance_scale\":" << c.tolerance << ",\"backtrack_cap\":" << c.backtracks
               << ",\"warmup_frames\":"
               << std::min(work.input.size(), static_cast<std::size_t>(c.rate / 100))
@@ -570,28 +592,37 @@ void report(const Config& c, const Workload& work, const Diagnostics& diag,
     }
 
     const auto samples = work.input.size() * c.channels;
-    const auto solve_quantile = [&diag, samples](std::size_t percent) {
+    const auto effort_quantile = [samples](const auto& histogram, std::size_t percent) {
         const auto rank = (samples * percent + 99) / 100;
         std::size_t total{};
-        for (std::size_t i = 0; i < diag.solve_counts.size(); ++i) {
-            total += diag.solve_counts[i];
+        for (std::size_t i = 0; i < histogram.size(); ++i) {
+            total += histogram[i];
             if (total >= rank) {
                 return i;
             }
         }
-        return diag.solve_counts.size();
+        return histogram.size();
     };
-    std::cout << ",\"numerics\":{\"sample_channels\":" << samples
-              << ",\"newton_solves\":{\"p50\":" << solve_quantile(50)
-              << ",\"p95\":" << solve_quantile(95) << ",\"p99\":" << solve_quantile(99)
-              << ",\"max\":" << solve_quantile(100) << "},\"backtracks\":" << diag.backtracks
+    const auto effort = [&effort_quantile](const auto& histogram) {
+        std::cout << "{\"p50\":" << effort_quantile(histogram, 50)
+                  << ",\"p95\":" << effort_quantile(histogram, 95)
+                  << ",\"p99\":" << effort_quantile(histogram, 99)
+                  << ",\"max\":" << effort_quantile(histogram, 100) << '}';
+    };
+    std::cout << ",\"backtrack_quantiles\":";
+    effort(diag.backtrack_counts);
+    std::cout << ",\"max_accepted_scaled_kcl\":" << diag.accepted_scaled
+              << ",\"numerics\":{\"sample_channels\":" << samples << ",\"newton_solves\":";
+    effort(diag.solve_counts);
+    std::cout << ",\"backtracks\":" << diag.backtracks
               << ",\"replay_mismatches\":" << diag.replay_mismatches
               << ",\"ordinary_allocations\":" << diag.allocs
               << ",\"non_finite_output\":" << diag.non_finite_output
               << ",\"subnormal_input\":" << diag.subnormal_input
               << ",\"subnormal_output\":" << diag.subnormal_output
               << ",\"subnormal_u\":" << diag.subnormal_u << ",\"min_scaled_pivot\":";
-    number(solve_quantile(100) == 0 ? std::numeric_limits<double>::quiet_NaN() : diag.min_pivot);
+    number(effort_quantile(diag.solve_counts, 100) == 0 ? std::numeric_limits<double>::quiet_NaN()
+                                                        : diag.min_pivot);
     std::cout << ",\"max_accepted_residual_a\":" << diag.accepted_residual
               << ",\"max_residual_a\":";
     number(diag.max_residual);
@@ -722,9 +753,6 @@ void self_test() {
 }
 
 void suite(Config c) {
-    const auto default_repeats = c.repeats;
-    c = Config{};
-    c.repeats = default_repeats;
     for (int rate : rates) {
         c.rate = rate;
         for (std::size_t channels : {1U, 2U}) {
@@ -779,9 +807,9 @@ void usage() {
                  "  --rate 44100|48000|88200|96000 --channels 1|2 --block FRAMES\n"
                  "  --signal "
                  "silence|subnormal|tiny|sine|moderate|saturation|burst|recovery|automation|stress|"
-                 "failure\n"
+                 "failure|edge|sustained_failure\n"
                  "  --gain open|330|120 --method be|trap --seconds SECONDS --peak-v VOLTS\n"
-                 "  --tolerance-scale X --backtracks N\n";
+                 "  --tolerance-scale X --backtracks N --search weighted|energy|balanced\n";
 }
 
 } // namespace
@@ -812,7 +840,7 @@ int main(int argc, char** argv) {
                 throw std::invalid_argument("missing option value");
             }
             const std::string_view value{argv[i]};
-            has_case_arguments |= flag != "--repeats";
+            has_case_arguments |= flag != "--repeats" && flag != "--search";
             if (flag == "--rate") {
                 c.rate = parse<int>(value);
             } else if (flag == "--channels") {
@@ -835,6 +863,12 @@ int main(int argc, char** argv) {
                 c.tolerance = parse<double>(value);
             } else if (flag == "--backtracks") {
                 c.backtracks = parse<unsigned>(value);
+            } else if (flag == "--search") {
+                const auto it = std::find(search_names.begin(), search_names.end(), value);
+                if (it == search_names.end()) {
+                    throw std::invalid_argument("unknown search policy");
+                }
+                c.search = static_cast<NvSearch>(it - search_names.begin());
             } else if (flag == "--signal") {
                 const auto it = std::find_if(stimuli.begin(), stimuli.end(),
                                              [value](const auto& s) { return s.name == value; });
