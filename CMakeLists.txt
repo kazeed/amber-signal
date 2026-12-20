@@ -43,3 +43,18 @@ target_include_directories(amber_signal_nv_solver_probe PRIVATE src)
 target_link_libraries(amber_signal_nv_solver_probe PRIVATE amber_signal_dsp)
 set_target_properties(amber_signal_nv_solver_probe PROPERTIES CXX_EXTENSIONS OFF)
 amber_signal_enable_warnings(amber_signal_nv_solver_probe)
+
+add_executable(amber_signal_nv_benchmark tools/benchmark/nv_benchmark.cpp)
+target_link_libraries(amber_signal_nv_benchmark PRIVATE amber_signal_dsp)
+set_target_properties(amber_signal_nv_benchmark PROPERTIES CXX_EXTENSIONS OFF)
+target_compile_definitions(amber_signal_nv_benchmark PRIVATE
+    AMBER_NV_BUILD="$<CONFIG>"
+    AMBER_NV_COMPILER="${CMAKE_CXX_COMPILER_ID} ${CMAKE_CXX_COMPILER_VERSION}"
+    AMBER_NV_PLATFORM="${CMAKE_SYSTEM_NAME} ${CMAKE_SYSTEM_VERSION} ${CMAKE_SYSTEM_PROCESSOR}"
+)
+amber_signal_enable_warnings(amber_signal_nv_benchmark)
+if(BUILD_TESTING)
+    add_test(NAME dsp.nv_benchmark_contract
+        COMMAND "${CMAKE_COMMAND}" "-DBENCHMARK=$<TARGET_FILE:amber_signal_nv_benchmark>"
+            -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/nv_benchmark_contract.cmake")
+endif()
