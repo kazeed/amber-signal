@@ -2,8 +2,10 @@
 #define AMBER_SIGNAL_NV_DIAGNOSTICS_HPP
 
 // Only included by the explicitly instrumented offline build.
+#include <algorithm>
 #include <array>
 #include <chrono>
+#include <cmath>
 #include <cstdlib>
 #include <iomanip>
 #include <iostream>
@@ -12,9 +14,10 @@
 
 namespace amber_signal::dsp::nv_detail::diagnostics {
 
-constexpr std::array names{"advance",      "newton",       "evaluation",    "junctions",
-                           "jacobian",     "linear",       "equilibration", "elimination",
-                           "substitution", "backtracking", "process"};
+constexpr std::array names{"advance",       "newton",       "evaluation",    "junctions",
+                           "jacobian",      "linear",       "equilibration", "elimination",
+                           "substitution",  "backtracking", "process",       "pivot_selection",
+                           "factorization", "verification"};
 enum Phase : std::size_t {
     advance,
     newton,
@@ -26,7 +29,10 @@ enum Phase : std::size_t {
     elimination,
     substitution,
     backtracking,
-    process
+    process,
+    pivot_selection,
+    factorization,
+    verification
 };
 
 struct Recorder {
@@ -42,7 +48,29 @@ struct Recorder {
     const bool retry = std::getenv("AMBER_NV_RETRY") != nullptr;
     bool trace{};
 
+    const bool sparsity = std::getenv("AMBER_NV_STRUCTURE") != nullptr;
+    std::array<std::array<unsigned, 18>, 18> pivot_counts{};
+    std::array<std::array<unsigned, 18>, 18> pattern{};
+    std::array<std::size_t, 3> samples{}, minimum{324, 324, 324}, maximum{}, near_zero{};
+
     ~Recorder() {
+        if (sparsity) {
+            for (std::size_t stage = 0; stage < 3; ++stage) {
+                std::cerr << "structure," << stage << "," << samples[stage] << "," << minimum[stage]
+                          << "," << maximum[stage] << "," << near_zero[stage] << "\n";
+            }
+            for (std::size_t row = 0; row < 18; ++row) {
+                std::cerr << "pattern," << row;
+                for (auto value : pattern[row]) {
+                    std::cerr << "," << value;
+                }
+                std::cerr << "\npivots," << row;
+                for (auto value : pivot_counts[row]) {
+                    std::cerr << "," << value;
+                }
+                std::cerr << "\n";
+            }
+        }
         if (profile) {
             for (std::size_t i = 0; i < names.size(); ++i) {
                 std::cerr << names[i] << ',' << calls[i] << ',' << ns[i] << '\n';
@@ -52,6 +80,35 @@ struct Recorder {
 };
 
 inline thread_local Recorder recorder;
+
+// Offline aggregate only: stages 0/raw, 1/equilibrated, 2/eliminated.
+// The lower triangle retains eliminated entries in this implementation.
+template <typename M> void structure(const M& matrix, bool eliminated, bool raw = false) {
+    if (!recorder.sparsity) {
+        return;
+    }
+    const std::size_t stage = raw ? 0 : (eliminated ? 2 : 1);
+    std::size_t count{};
+    for (std::size_t row = 0; row < 18; ++row) {
+        for (std::size_t col = 0; col < 18; ++col) {
+            const double value = matrix[row][col];
+            count += value != 0;
+            recorder.near_zero[stage] += value != 0 && std::abs(value) < 1e-12;
+            if (!raw) {
+                recorder.pattern[row][col] |= (value != 0 ? (eliminated ? 2U : 1U) : 0U);
+            }
+        }
+    }
+    ++recorder.samples[stage];
+    recorder.minimum[stage] = std::min(recorder.minimum[stage], count);
+    recorder.maximum[stage] = std::max(recorder.maximum[stage], count);
+}
+
+inline void pivot(std::size_t column, std::size_t row) {
+    if (recorder.sparsity) {
+        ++recorder.pivot_counts[column][row];
+    }
+}
 
 class Timer {
   public:

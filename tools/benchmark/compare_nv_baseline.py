@@ -21,7 +21,8 @@ def load(path):
         index = {}
         for line in stream:
             case = json.loads(line)
-            key = (*(case[field] for field in CASE_FIELDS), case.get("search", "weighted"))
+            key = (*(case[field] for field in CASE_FIELDS), case.get("search", "weighted"),
+                   case.get("path", "native"))
             if case["type"] != "case" or key in index:
                 raise ValueError(f"{path}: unexpected or repeated case {key}")
             index[key] = case

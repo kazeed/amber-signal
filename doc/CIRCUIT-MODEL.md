@@ -61,6 +61,8 @@ See the [AS-02 signal trace and evidence matrix](02-signal-path.md) and its [blo
 
 **AS-18 Phase B3 observations.** A streaming 2× isolated NV research fixture pairs 44.1/48 kHz hosts with 88.2/96 kHz internal solve grids. It reduces selected folds and adds a measured 31-host-frame filter delay. The tested stereo stress still overruns every block, and some overload trajectories fail with the weighted search at the 44.1 kHz host rate. Production rate selection, recovery, loaded stability and Windows/Cubase acceptance remain open. [AS-18 Phase B3 feasibility](18-oversampling-feasibility.md)
 
+**AS-18 Phase B4 observations.** An opt-in exact-zero elimination path retains adaptive pivoting, scaling and the original acceptance checks. Differential replay preserves committed electrical histories and failure reports. Sparse input matrices acquire fill and varying pivots; fixed pivot schedules are not justified. The dense default remains unchanged, and real-time/production gates remain open. [AS-18 Phase B4 structured solver](18-structured-solver.md)
+
 **Next dependency.** Use the AS-14 tangent and AS-15 nonlinear reference to compare production integration, aliasing and bounded recovery choices before host performance acceptance. Hardware calibration needs the fitted board revision, C12/C13/C17, BC184C device evidence, and measured N–V, bias and NV source/load. Before extending the comparison to A/B-to-D, characterize TF10015 and the EK20149 settings and their actual secondary loading. [AS-04 evidence priorities](04-component-model.md#remaining-evidence-by-impact) · [TF10015 measurements, Issue #37](https://github.com/kazeed/amber-signal/issues/37)
 
 ## V1 scope and acceptance

@@ -126,6 +126,7 @@ struct Config {
     NvGain gain{NvGain::shunt_120_ohms};
     NvIntegration method{NvIntegration::trapezoidal};
     NvSearch search{NvSearch::weighted_max};
+    NvLinearSolve linear_solve{NvLinearSolve::dense};
     unsigned backtracks{10};
     double tolerance{1};
     double seconds{};
@@ -342,6 +343,7 @@ template <class Processor> void prepare(Processor& engine, const Config& c) {
     NvSolverOptions options;
     options.integration = c.method;
     options.search = c.search;
+    options.linear_solve = c.linear_solve;
     options.max_backtracks = c.backtracks;
     options.current_absolute *= c.tolerance;
     options.current_relative *= c.tolerance;
@@ -538,6 +540,8 @@ void report(const Config& c, const Workload& work, const Diagnostics* diagnostic
     write_json_string(gain_names.at(static_cast<std::size_t>(c.gain)));
     std::cout << ",\"method\":";
     write_json_string(c.method == NvIntegration::backward_euler ? "be" : "trap");
+    std::cout << ",\"linear\":\""
+              << (c.linear_solve == NvLinearSolve::dense ? "dense" : "exact-zero") << "\"";
     std::cout << ",\"search\":";
     write_json_string(search_names.at(static_cast<std::size_t>(c.search)));
     std::cout << ",\"tolerance_scale\":" << c.tolerance << ",\"backtrack_cap\":" << c.backtracks
@@ -1006,7 +1010,8 @@ void usage() {
                  "failure|edge|sustained_failure|multitone|high_sine\n"
                  "  --gain open|330|120 --method be|trap --seconds SECONDS --peak-v VOLTS\n"
                  "  --tolerance-scale X --backtracks N --search weighted|energy|balanced\n"
-                 "  --oversampled (44.1/48 kHz) --dump PATH (left waveform CSV)\n";
+                 "  --linear dense|exact-zero --oversampled (44.1/48 kHz) --dump PATH (left "
+                 "waveform CSV)\n";
 }
 
 } // namespace
@@ -1044,7 +1049,7 @@ int main(int argc, char** argv) {
                 throw std::invalid_argument("missing option value");
             }
             const std::string_view value{argv[i]};
-            has_case_arguments |= flag != "--repeats" && flag != "--search";
+            has_case_arguments |= flag != "--repeats" && flag != "--search" && flag != "--linear";
             if (flag == "--dump") {
                 dump = value;
             } else if (flag == "--rate") {
@@ -1069,6 +1074,12 @@ int main(int argc, char** argv) {
                 c.tolerance = parse<double>(value);
             } else if (flag == "--backtracks") {
                 c.backtracks = parse<unsigned>(value);
+            } else if (flag == "--linear") {
+                if (value != "dense" && value != "exact-zero") {
+                    throw std::invalid_argument("unknown linear solver");
+                }
+                c.linear_solve =
+                    value == "dense" ? NvLinearSolve::dense : NvLinearSolve::exact_zero;
             } else if (flag == "--search") {
                 const auto it = std::find(search_names.begin(), search_names.end(), value);
                 if (it == search_names.end()) {
