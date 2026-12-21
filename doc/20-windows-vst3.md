@@ -8,7 +8,33 @@ This change supplies a focused Windows x64 Release build, test and artifact work
 
 **Windows build success ≠ Cubase compatibility ≠ real-time readiness ≠ Neve 31102 fidelity.** The current processor remains the isolated BA283/AV NV research fixture with the AS-09 substitute transistor. Ordinary realtime/prefetch processing remains dry. Windows 11 installation and Cubase 15 Pro validation belong to AS-22.
 
-At this handoff, Windows CI has **not been observed or claimed successful**. The session stops after publishing the PR, without polling or waiting for Actions. Independent review must inspect the Windows job, actual test/validator results and downloadable artifact before accepting Issue #20. The workflow uploads the plugin only after every build, test, PE inspection and packaged-bundle validator command succeeds. Evidence is uploaded even when the job fails. No Windows artifact was generated locally in WSL.
+The initial handoff stopped without observing CI. Independent review subsequently identified the Windows resource-copy failure described below. **No successful Windows build or artifact is claimed.** Independent review must inspect the next Windows job, actual test/validator results and downloadable artifact before accepting Issue #20. The workflow uploads the plugin only after every build, test, PE inspection and packaged-bundle validator command succeeds. Evidence is uploaded even when the job fails. No Windows artifact was generated locally in WSL.
+
+## Windows resource-copy quoting correction
+
+[Completed Windows run 50802856922](https://github.com/kazeed/amber-signal/actions/runs/50802856922), for PR head `64cbab51`, failed while copying the SDK notice with `Target (for copy_if_different command) "Offline.vst3/Contents/Resources/LICENSE.txt" is not a directory.` The recorded run was inspected once for this correction; subsequent CI is not polled.
+
+The pinned SDK's `smtg_target_add_plugin_resource` replaces the literal bundle name with `$(TargetFileName)` when `CMAKE_VS_MSBUILD_COMMAND` is set. Its custom command also omits `VERBATIM`. The replacement hides the spaces from CMake, producing an unquoted destination of this form:
+
+```text
+cmake -E copy_if_different .../vst3sdk/LICENSE.txt .../$(TargetFileName)/Contents/Resources/LICENSE.txt
+```
+
+MSBuild expands the macro to `Amber Signal NV Offline.vst3` after command generation. The command interpreter splits that destination into arguments; `copy_if_different` treats the last token, `Offline.vst3/Contents/Resources/LICENSE.txt`, as a multi-source destination directory. Source inspection and a local generation of the SDK's MSBuild branch reproduced the unquoted command; substituting the bundle name and executing its split arguments reproduced the exact error. The available Windows log did not contain the generated `.vcxproj` command itself.
+
+The adapter now owns this one copy rule: use the SDK's full bundle/resource path properties, create the destination directory explicitly, and copy the pinned notice with `VERBATIM`. The output is a generated target source, with the original notice as a dependency, so a deleted notice is rebuilt. No SDK source/pin, plugin name, DSP or workflow is changed. The SDK MIT notice remains `Contents/Resources/LICENSE.txt`; the unchanged Windows packaging script still adds `Contents/Resources/AmberSignal-LICENSE.txt`.
+
+Follow-up verification uses Ninja Release with spaces in both the build and staged SDK paths, all existing tests, SDK-free tests and notice-deletion/rebuild checks. A Linux Ninja Multi-Config probe copied the notice successfully but failed later in the SDK's bundle layout: `moduleinfotool` reported `dlopen failed` because the binary was emitted in an additional `Release` subdirectory beneath the Debug bundle. That probe's failure is retained in `/tmp/amber-as20-quote-build.log`; no unrelated Linux multi-config changes are included. Windows/MSBuild regeneration and validation remain for independent CI review.
+
+Executed follow-up checks on the existing WSL/GCC environment: network-isolated Ninja Release with SDK/build paths containing spaces **9/9 CTests passed**, including official Linux validator **47/47**; SDK-free Release **7/7 passed**; deleting the copied SDK notice and rebuilding `amber_signal_nv` restored identical bytes/digest; LLVM 14 formatting and `git diff --check` passed. The new generated copy command contains quoted source/destination paths and no `$(TargetFileName)` substitution. Reproduction, using the already staged AS-19 SDK at a path containing spaces:
+
+```sh
+/tmp/amber-as19-tools/bin/cmake --preset release -B "/tmp/amber as20 quoted release" \
+    -DAMBER_BUILD_VST3=ON -DAMBER_VST3_SDK_ROOT="/tmp/amber as20 SDK"
+/tmp/amber-as19-tools/bin/cmake --build "/tmp/amber as20 quoted release" -j 6
+ctest --test-dir "/tmp/amber as20 quoted release" --output-on-failure --no-tests=error
+```
+
 
 ## Toolchain and reproducibility
 

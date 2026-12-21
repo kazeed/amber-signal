@@ -54,8 +54,18 @@ target_link_libraries(amber_signal_nv PRIVATE amber_signal_vst3_adapter)
 set_target_properties(amber_signal_nv PROPERTIES CXX_EXTENSIONS OFF)
 amber_signal_enable_warnings(amber_signal_nv)
 # Preserve every enabled SDK module's notice with the experimental bundle.
-smtg_target_add_plugin_resources(amber_signal_nv RESOURCES
-    "${AMBER_VST3_SDK_ROOT}/LICENSE.txt")
+# The SDK resource helper substitutes $(TargetFileName) on MSBuild, hiding
+# spaces from CMake's quoting. Keep the full path and use VERBATIM instead.
+get_target_property(nv_bundle_path amber_signal_nv SMTG_PLUGIN_PACKAGE_PATH)
+get_target_property(nv_resources_path amber_signal_nv SMTG_PLUGIN_PACKAGE_RESOURCES)
+set(nv_sdk_notice "${nv_bundle_path}/${nv_resources_path}/LICENSE.txt")
+add_custom_command(OUTPUT "${nv_sdk_notice}"
+    COMMAND "${CMAKE_COMMAND}" -E make_directory "${nv_bundle_path}/${nv_resources_path}"
+    COMMAND "${CMAKE_COMMAND}" -E copy_if_different
+        "${AMBER_VST3_SDK_ROOT}/LICENSE.txt" "${nv_sdk_notice}"
+    DEPENDS "${AMBER_VST3_SDK_ROOT}/LICENSE.txt"
+    VERBATIM)
+target_sources(amber_signal_nv PRIVATE "${nv_sdk_notice}")
 if(BUILD_TESTING)
     add_library(amber_vst3_test_support STATIC
         "${AMBER_VST3_SDK_ROOT}/public.sdk/source/common/memorystream.cpp")
