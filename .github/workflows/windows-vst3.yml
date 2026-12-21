@@ -1,0 +1,60 @@
+name: Windows VST3
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows-vst3:
+    name: Experimental NV Offline (Windows x64 Release)
+    runs-on: windows-2022
+    timeout-minutes: 30
+    env:
+      AS20_PR_HEAD: ${{ github.event.pull_request.head.sha }}
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build, test, stage and validate Windows bundle
+        run: |
+          ./tools/windows/build-vst3.ps1 `
+            -SdkRoot "$env:RUNNER_TEMP/vst3sdk" `
+            -BuildDir "$env:RUNNER_TEMP/amber-windows-build" `
+            -PackageDir "$env:RUNNER_TEMP/amber-windows-package" `
+            -EvidenceDir "$env:RUNNER_TEMP/amber-windows-evidence"
+      - name: Upload validated experimental bundle
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: amber-signal-nv-offline-experimental-windows-x64-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/amber-windows-package/
+          if-no-files-found: error
+          retention-days: 30
+      - name: Collect configuration and test diagnostics
+        if: always()
+        run: |
+          $evidence = "$env:RUNNER_TEMP/amber-windows-evidence"
+          New-Item -ItemType Directory -Force $evidence | Out-Null
+          $build = "$env:RUNNER_TEMP/amber-windows-build"
+          foreach ($item in @('CMakeCache.txt', 'CMakeFiles/CMakeConfigureLog.yaml', 'Testing')) {
+            $source = Join-Path $build $item
+            if (Test-Path $source) {
+              Copy-Item -LiteralPath $source -Destination $evidence -Recurse -Force
+            }
+          }
+      - name: Upload evidence, including failures
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: amber-signal-nv-offline-windows-x64-evidence-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/amber-windows-evidence/
+          if-no-files-found: error
+          retention-days: 30
