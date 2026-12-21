@@ -80,5 +80,6 @@ if(BUILD_TESTING)
             -Wl,--wrap=malloc -Wl,--wrap=calloc -Wl,--wrap=realloc -Wl,--wrap=aligned_alloc)
     endif()
     add_test(NAME vst3.adapter COMMAND amber_signal_vst3_tests)
-    add_test(NAME vst3.validator COMMAND validator $<TARGET_PROPERTY:amber_signal_nv,SMTG_PLUGIN_PACKAGE_PATH>)
+    add_test(NAME vst3.validator COMMAND validator
+        "$<TARGET_GENEX_EVAL:amber_signal_nv,$<TARGET_PROPERTY:amber_signal_nv,SMTG_PLUGIN_PACKAGE_PATH>>")
 endif()
