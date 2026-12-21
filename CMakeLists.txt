@@ -37,6 +37,12 @@ if(BUILD_TESTING)
     endforeach()
 endif()
 
+# No acquisition is performed by CMake. See doc/19-vst3-adapter.md.
+option(AMBER_BUILD_VST3 "Build the experimental offline-only NV VST3 adapter" OFF)
+if(AMBER_BUILD_VST3)
+    add_subdirectory(src/vst3)
+endif()
+
 # Explicit offline evidence tool. It is not needed to build or test the library.
 add_executable(amber_signal_nv_solver_probe EXCLUDE_FROM_ALL tools/ngspice/ba283-nv/nv_solver_probe.cpp)
 target_include_directories(amber_signal_nv_solver_probe PRIVATE src)
