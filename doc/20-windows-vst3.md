@@ -85,11 +85,11 @@ Provisioning clones the official tag only when the SDK destination is absent, in
 
 `.github/workflows/windows-vst3.yml` runs for PRs targeting `main`, pushes to `main` and manual dispatch. The existing Linux workflow remains responsible for LLVM 14 formatting/static analysis and sanitizer checks. Windows compilation applies the existing `/W4 /WX` policy to project code. It does not substitute a different runner LLVM version for the repository's configured LLVM 14 checks.
 
-The Windows job invokes `tools/windows/build-vst3.ps1` with fresh build/package directories under `RUNNER_TEMP`. No SDK cache is needed. The script:
+The Windows workflow now includes standard and opt-in diagnostic variants; [AS-22 diagnostics](22-first-failure-diagnostics.md) describes the additional PDB artifact and unchanged plugin identity. Each Windows job invokes `tools/windows/build-vst3.ps1` with fresh build/package directories under `RUNNER_TEMP`. No SDK cache is needed. The script:
 
 1. Logs tool identities and verifies the SDK root/submodule commits and clean tracked content.
 2. Configures VS 2022 x64 with the selected toolset, Windows SDK and static Release CRT, then builds all default targets including tests, module metadata generation and validator.
-3. Runs **all existing CTests** with Release configuration and verbose output, preserving JUnit XML and the official validator's individual results. AS-19 currently defines seven portable DSP tests, one adapter test and one validator test: nine expected CTests. These counts are expectations for review, not reported Windows results.
+3. Runs **all existing CTests** with Release configuration and verbose output, preserving JUnit XML and the official validator's individual results. AS-22 now runs seven portable DSP tests, main/opposite-profile adapter tests, diagnostic parity and the selected plugin validator: eleven expected CTests. These counts are expectations for review, not reported Windows results.
 4. Copies the complete built `.vst3` directory into a fresh staging directory, removes only optional `PlugIn.ico`/`desktop.ini` folder decorations, adds Amber Signal's MIT notice, and verifies the SDK notice's AS-19 SHA-256 digest.
 5. Uses the configured compiler's `dumpbin.exe` to verify x64 PE machine type and exported `GetPluginFactory`, `InitDll` and `ExitDll`. It records PE imports and fails on any dependency outside its explicit Windows system/API-set allowlist. It does not silently omit a discovered redistributable DLL.
 6. Runs **Steinberg's official validator again against the staged bundle** that will actually be uploaded. It preserves the exit status and full validator log. Generic validator success does not establish Direct Offline Processing or numerical fidelity.

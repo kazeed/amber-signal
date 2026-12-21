@@ -12,10 +12,15 @@ permissions:
 
 jobs:
   windows-vst3:
-    name: Experimental NV Offline (Windows x64 Release)
+    name: Experimental NV Offline (Windows x64 Release, ${{ matrix.host_diagnostics && 'diagnostic' || 'standard' }})
+    strategy:
+      fail-fast: false
+      matrix:
+        host_diagnostics: [false, true]
     runs-on: windows-2022
     timeout-minutes: 30
     env:
+      AS22_HOST_DIAGNOSTICS: ${{ matrix.host_diagnostics }}
       AS20_PR_HEAD: ${{ github.event.pull_request.head.sha }}
     defaults:
       run:
@@ -30,11 +35,12 @@ jobs:
             -SdkRoot "$env:RUNNER_TEMP/vst3sdk" `
             -BuildDir "$env:RUNNER_TEMP/amber-windows-build" `
             -PackageDir "$env:RUNNER_TEMP/amber-windows-package" `
-            -EvidenceDir "$env:RUNNER_TEMP/amber-windows-evidence"
+            -EvidenceDir "$env:RUNNER_TEMP/amber-windows-evidence" `
+            -HostDiagnostics:([bool]::Parse($env:AS22_HOST_DIAGNOSTICS))
       - name: Upload validated experimental bundle
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: amber-signal-nv-offline-experimental-windows-x64-${{ github.sha }}-${{ github.run_attempt }}
+          name: amber-signal-nv-offline-experimental-${{ matrix.host_diagnostics && 'diagnostic-' || '' }}windows-x64-${{ github.sha }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/amber-windows-package/
           if-no-files-found: error
           retention-days: 30
@@ -54,7 +60,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: amber-signal-nv-offline-windows-x64-evidence-${{ github.sha }}-${{ github.run_attempt }}
+          name: amber-signal-nv-offline-${{ matrix.host_diagnostics && 'diagnostic-' || '' }}windows-x64-evidence-${{ github.sha }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/amber-windows-evidence/
           if-no-files-found: error
           retention-days: 30

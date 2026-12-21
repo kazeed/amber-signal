@@ -5,7 +5,8 @@ param(
     [Parameter(Mandatory)][string]$SdkRoot,
     [Parameter(Mandatory)][string]$BuildDir,
     [Parameter(Mandatory)][string]$PackageDir,
-    [Parameter(Mandatory)][string]$EvidenceDir
+    [Parameter(Mandatory)][string]$EvidenceDir,
+    [switch]$HostDiagnostics
 )
 
 $ErrorActionPreference = 'Stop'
@@ -70,10 +71,12 @@ try {
         Invoke-Logged "sdk-clean-$($module.Replace('.', 'root'))" git @('-C', $directory, 'diff', 'HEAD', '--quiet')
         "$module $revision" | Tee-Object -FilePath "$EvidenceDir/sdk-pins.txt" -Append
     }
+    $diagnosticsOption = if ($HostDiagnostics) { 'ON' } else { 'OFF' }
     Invoke-Logged configure cmake @('-S', $repo, '-B', $BuildDir,
         '-G', 'Visual Studio 17 2022', '-A', 'x64', '-T', 'v143,version=14.44',
         "-DCMAKE_GENERATOR_INSTANCE=$vs", '-DCMAKE_SYSTEM_VERSION=10.0.26100.0',
-        '-DBUILD_TESTING=ON', '-DAMBER_BUILD_VST3=ON', "-DAMBER_VST3_SDK_ROOT=$SdkRoot",
+        '-DBUILD_TESTING=ON', '-DAMBER_BUILD_VST3=ON',
+        "-DAMBER_VST3_HOST_DIAGNOSTICS=$diagnosticsOption", "-DAMBER_VST3_SDK_ROOT=$SdkRoot",
         '-DAMBER_NV_DIAGNOSTICS=OFF', '-DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded',
         '-DSMTG_USE_STATIC_CRT=ON', '-DSMTG_CREATE_BUNDLE_FOR_WINDOWS=ON')
     Invoke-Logged build cmake @('--build', $BuildDir, '--config', 'Release', '--parallel', '2')
@@ -135,10 +138,18 @@ try {
     # Validate exactly the staged bundle that will be uploaded, after decoration removal.
     Invoke-Logged packaged-validator "$BuildDir/bin/Release/validator.exe" @($bundle)
 
+    if ($HostDiagnostics) {
+        $pdbPath = (Get-Content -Raw "$BuildDir/src/vst3/diagnostic-symbols-Release.txt").Trim()
+        if (-not (Test-Path -LiteralPath $pdbPath -PathType Leaf)) { throw "Missing diagnostic PDB: $pdbPath" }
+        New-Item -ItemType Directory "$PackageDir/symbols" | Out-Null
+        Copy-Item -LiteralPath $pdbPath -Destination "$PackageDir/symbols"
+        Copy-Item -LiteralPath "$repo/doc/22-first-failure-diagnostics.md" -Destination "$PackageDir/DIAGNOSTICS.md"
+    }
     $provenance = [ordered]@{
         source_commit = $sourceSha
         repository = 'https://github.com/kazeed/amber-signal'
         configuration = 'Release'
+        experimental_host_diagnostics = [bool]$HostDiagnostics
         architecture = 'x64'
         generator = 'Visual Studio 17 2022'
         toolset = 'v143,version=14.44'

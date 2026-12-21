@@ -2,6 +2,7 @@
 #define AMBER_SIGNAL_VST3_ADAPTER_HPP
 
 #include "amber_signal/dsp/nv_nonlinear.hpp"
+#include "failure_diagnostics.hpp"
 #include "public.sdk/source/vst/vstaudioeffect.h"
 #include "public.sdk/source/vst/vsteditcontroller.h"
 
@@ -21,6 +22,7 @@ inline const Steinberg::FUID controller_id{0x5D1B75CF, 0xDC894340, 0xB49EDCD1, 0
 inline constexpr vst::ParamID gain_id = 0x1000;
 inline constexpr vst::ParamID bypass_id = 0x1001;
 inline constexpr vst::ParamID render_status_id = 0x1002;
+inline constexpr vst::ParamID first_failure_id = 0x1003;
 
 // Adapter engineering calibration; no claim about a console's dBu calibration.
 inline constexpr double input_volts_per_sample = 0.5;   // G relative to V
@@ -45,13 +47,25 @@ class Processor final : public vst::AudioEffect {
     tresult PLUGIN_API process(vst::ProcessData& data) noexcept override;
     tresult PLUGIN_API setState(Steinberg::IBStream* stream) override;
     tresult PLUGIN_API getState(Steinberg::IBStream* stream) override;
+    // Null when disabled/not published. Pointer remains immutable and valid until destruction.
+    [[nodiscard]] const FailureSnapshot* first_failure() const noexcept;
     Steinberg::uint32 PLUGIN_API getTailSamples() override { return vst::kInfiniteTail; }
 
   private:
     friend struct ProcessorTestAccess; // object-state observation in the bounded adapter tests
     template <class Sample> tresult process_audio(vst::ProcessData& data) noexcept;
     void reset() noexcept;
+    void observe_setup(const vst::ProcessSetup& setup, tresult result, bool prepared = false,
+                       dsp::NvStatus preparation = dsp::NvStatus::ok) noexcept;
+    void reject(vst::ProcessData& data, FailureReason reason, int32 frame = -1, int32 channel = -1,
+                vst::ParamID parameter = vst::kNoParamId, int32 point = -1, int32 offset = -1,
+                const dsp::NvProcessResult* result = nullptr) noexcept;
     void publish_status(vst::ProcessData& data, double status) noexcept;
+#if defined(AMBER_VST3_HOST_DIAGNOSTICS)
+    FailureContext
+        diagnostic_context_{}; // lifecycle writes obey SDK exclusion; setState never touches it
+    FirstFailureCapture first_failure_{}; // intentionally survives all ordinary resets
+#endif
     dsp::NvNonlinearProcessor engine_{};
     // Low bits: gain [0,2], bypass bit 2; high bits: state-restoration generation.
     // Lifecycle methods follow SDK exclusion rules. State snapshots cross threads atomically.
