@@ -85,7 +85,9 @@ Linux return numbers printed by this harness are 0=OK, 1=False and 2=InvalidArgu
 
 These observations establish ambiguity and a diagnostic blind spot. They do **not** identify Cubase's modes, rate/layout or first failure. The matched low-level fixture also shows that this adapter is not universally silent under every valid invocation.
 
-## Minimum next implementation — proposal only
+## Minimum next implementation — proposal at investigation time
+
+The approved implementation and reason-code/PDB guide are now recorded in [First-failure diagnostics](22-first-failure-diagnostics.md). The findings below remain the investigation baseline; no speculative host or numerical fix is implied.
 
 First implement explicit failure capture, not a full logging framework:
 

@@ -68,6 +68,7 @@ The optional offline VST3 build requires a separately staged pinned Steinberg SD
 - [DSP architecture](doc/13-dsp-architecture.md) — proposed nodal solver, fixed-step evidence and portable processing contracts.
 - [Portable linear DSP](doc/14-linear-dsp.md) — processing API, fixed-step circuit fixture and measured gain and phase.
 - [Nonlinear NV amplifier](doc/15-nonlinear-amplifier.md) — implicit solver, bias and gain comparisons, clipping and recovery evidence.
+- [Experimental first-failure diagnostics](doc/22-first-failure-diagnostics.md) — opt-in reason codes, frozen snapshot and Windows/PDB inspection for the Cubase investigation.
 - [Windows VST3 build and artifact](doc/20-windows-vst3.md) — toolchain, CI verification, packaging, manual installation and pending Cubase checks.
 - [Experimental offline NV VST3](doc/19-vst3-adapter.md) — pinned SDK, voltage calibration, failure status, local tests and Windows/Cubase follow-up.
 - [Isolated NV performance baseline](doc/18-performance-baseline.md) — reproducible CPU, convergence and deadline measurements before host integration.
