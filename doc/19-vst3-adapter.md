@@ -117,7 +117,7 @@ cmake --build /tmp/amber-as19-portable -j 6
 ctest --test-dir /tmp/amber-as19-portable --output-on-failure --no-tests=error
 ```
 
-`AMBER_NV_DIAGNOSTICS=ON` is rejected with the plugin enabled: the optional DSP evidence instrumentation can perform I/O/timing and must not enter this callback. An unstaged/wrong/modified SDK is rejected. SDK acquisition and generated source/build artifacts are not committed. CI remains the existing DSP-only workflow; AS-20 owns SDK provisioning and Windows artifacts.
+`AMBER_NV_DIAGNOSTICS=ON` is rejected with the plugin enabled: the optional DSP evidence instrumentation can perform I/O/timing and must not enter this callback. An unstaged/wrong/modified SDK is rejected. SDK acquisition and generated source/build artifacts are not committed. AS-19 added no CI workflow. [AS-20](20-windows-vst3.md) now supplies Windows SDK provisioning, validation and artifact automation alongside the unchanged DSP-only workflow; its Windows results require independent CI review.
 
 ## Executed local verification
 
