@@ -8,7 +8,7 @@ This change supplies a focused Windows x64 Release build, test and artifact work
 
 **Windows build success ≠ Cubase compatibility ≠ real-time readiness ≠ Neve 31102 fidelity.** The current processor remains the isolated BA283/AV NV research fixture with the AS-09 substitute transistor. Ordinary realtime/prefetch processing remains dry. Windows 11 installation and Cubase 15 Pro validation belong to AS-22.
 
-The initial handoff stopped without observing CI. Independent review subsequently identified the Windows resource-copy failure described below. **No successful Windows build or artifact is claimed.** Independent review must inspect the next Windows job, actual test/validator results and downloadable artifact before accepting Issue #20. The workflow uploads the plugin only after every build, test, PE inspection and packaged-bundle validator command succeeds. Evidence is uploaded even when the job fails. No Windows artifact was generated locally in WSL.
+The initial handoff stopped without observing CI. Independent review subsequently identified the Windows resource-copy failure described below. **The second independent review reports Windows compilation success and 8/9 CTests at `f9824e6`; complete validation and artifact success are still unverified.** Independent review must inspect the next Windows job, actual test/validator results and downloadable artifact before accepting Issue #20. The workflow uploads the plugin only after every build, test, PE inspection and packaged-bundle validator command succeeds. Evidence is uploaded even when the job fails. No Windows artifact was generated locally in WSL.
 
 ## Windows resource-copy quoting correction
 
@@ -35,6 +35,20 @@ Executed follow-up checks on the existing WSL/GCC environment: network-isolated 
 ctest --test-dir "/tmp/amber as20 quoted release" --output-on-failure --no-tests=error
 ```
 
+
+## Validator test path evaluation correction
+
+The second independent Windows review at `f9824e6` reports that resource copying and compilation now succeed, with eight of nine CTests passing. The remaining `vst3.validator` argument contains literal nested configuration generator expressions from `SMTG_PLUGIN_PACKAGE_PATH`. Reading a custom property with `TARGET_PROPERTY` does not recursively evaluate expressions in its value.
+
+The test now evaluates that value in the plugin target's context:
+
+```cmake
+"$<TARGET_GENEX_EVAL:amber_signal_nv,$<TARGET_PROPERTY:amber_signal_nv,SMTG_PLUGIN_PACKAGE_PATH>>"
+```
+
+A local configure-only Ninja Multi-Config reproduction used the SDK's Windows property shape, `…/VST3/$<$<CONFIG:Debug>:Debug>$<$<CONFIG:Release>:Release>/Amber Signal NV Offline.vst3`, and the actual test declaration extracted from the project. Before the fix, `ctest -C Release --show-only=json-v1` contained the literal expressions. After the fix, the generated CTest commands have exactly one bundle argument, `…/VST3/Release/Amber Signal NV Offline.vst3` for Release and `…/VST3/Debug/Amber Signal NV Offline.vst3` for Debug, with no unevaluated `$<…>` remaining. This checks command generation without attempting the unrelated full Linux multi-config package build.
+
+Executed ordinary local Release checks in network isolation: SDK-enabled **9/9 CTests passed** (official Linux validator **47/47**), SDK-free **7/7 passed**, and `git diff --check` passed. The generated full-project validator command was also inspected and contains the resolved Release path as a single argument. Windows results for this correction remain for independent review; no CI is polled. No DSP, solver policy, SDK pin, plugin name or workflow changes are included.
 
 ## Toolchain and reproducibility
 
@@ -208,7 +222,7 @@ ctest --test-dir /tmp/amber-as20-portable --output-on-failure --no-tests=error
 ctest --test-dir /tmp/amber-as20-sdk --output-on-failure --no-tests=error
 ```
 
-**Pending Windows evidence:** actual runner/compiler versions, MSVC build outcome, Windows CTest counts/results, packaged validator results, PE imports/exports, artifact download and checksum inspection. No Windows success or downloadable artifact is claimed until these are observed in CI. The unchanged native-rate solver's convergence, aliasing and performance limitations continue to apply. A failed process return does not guarantee that a host discards already generated audio; the latched status and render rejection policy from AS-19 remain essential.
+**Pending Windows evidence:** actual runner/compiler versions, MSVC build outcome, Windows CTest counts/results, packaged validator results, PE imports/exports, artifact download and checksum inspection. Complete Windows validation and a downloadable artifact remain unverified for the latest correction. The unchanged native-rate solver's convergence, aliasing and performance limitations continue to apply. A failed process return does not guarantee that a host discards already generated audio; the latched status and render rejection policy from AS-19 remain essential.
 
 ## AS-22 Cubase host-validation checklist
 
