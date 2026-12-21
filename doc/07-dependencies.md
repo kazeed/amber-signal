@@ -2,7 +2,7 @@
 
 [Issue #7](https://github.com/kazeed/amber-signal/issues/7) · [Development environment](06-development-environment.md) · [Electrical reference](CIRCUIT-MODEL.md)
 
-Keep the portable C++20 DSP target and CTest suite dependency-free beyond the system toolchain and standard library. VST3 and CLAP are approved formats for future integration. The V1 Windows/Cubase target makes a native VST3 adapter first. A native CLAP adapter is recommended for the later format milestone. Keep clap-wrapper under evaluation. Use ngspice separately for the electrical reference, through an external executable in AS-09. No third-party source, package manager configuration, download rules or SDK targets are added in AS-07.
+Keep the portable C++20 DSP target and CTest suite dependency-free beyond the system toolchain and standard library. VST3 and CLAP are approved formats for future integration. The V1 Windows/Cubase target makes a native VST3 adapter first. A native CLAP adapter is recommended for the later format milestone. Keep clap-wrapper under evaluation. Use ngspice separately for the electrical reference, through an external executable in AS-09. No third-party source, package manager configuration, download rules or SDK targets were added in AS-07. [AS-19 Part 1](19-vst3-adapter.md) now activates the reviewed VST3 pin through a separately staged, opt-in offline adapter; the ordinary DSP build remains unchanged.
 
 ## Decision matrix
 
@@ -11,7 +11,7 @@ Keep the portable C++20 DSP target and CTest suite dependency-free beyond the sy
 | Candidate | Decision | Rationale and trigger |
 | --- | --- | --- |
 | Standard library and CTest with the existing test executable | **Adopted now.** Continue AS-06. | It already links the DSP target, reports failures and covers boundary cases. Add deterministic data tables and domain-specific error reporting as electrical fixtures arrive. |
-| Steinberg VST3 SDK | **Approved for future integration.** Defer acquisition until the VST3 milestone. | Required for the planned format, but only the adapter and its validation tools need it. Start after DSP and integration gates allow it. |
+| Steinberg VST3 SDK | **Adopted in the opt-in AS-19 experiment.** Explicitly stage the pinned source outside the checkout. | Only the offline adapter and SDK validation tools use it. Windows/Cubase, production recovery and live processing gates remain open. See [AS-19 pins and reproduction](19-vst3-adapter.md). |
 | Official CLAP SDK | **Approved for future integration.** Defer acquisition until the CLAP milestone. | Header API and a small adapter boundary. No reason for CLAP to become an intermediate format for V1. |
 | clap-wrapper | **Deferred pending evidence.** Keep under evaluation. | Reduces format boilerplate if CLAP is already the primary implementation, but introduces host translation, another pinned project and a combined SDK dependency graph for VST3. Compare both integration routes if the supported format count or maintenance burden changes. Cubase VST3 validation is required for either route. |
 | Catch2 and doctest | **Deferred pending evidence.** | Revisit once fixtures need enough per-case discovery, parameterization and diagnostics to justify the extra build and maintenance cost. Prefer one framework at most. |
@@ -23,7 +23,7 @@ Keep the portable C++20 DSP target and CTest suite dependency-free beyond the sy
 
 ## Upstream versions and license evidence
 
-These are inspected identities, with public sources checked on 2026-12-19. The recommended future SDK pins are VST3 3.8.1 and CLAP 1.2.11 at the full commits below. No library pin is active in the current build. Amber Signal's own code remains under its [MIT license](../LICENSE). Keep applicable third-party license terms, notices and source obligations with each distribution. A dependency's public repository, including artwork and examples, does not by itself establish the rights for every file or binary.
+These are inspected identities, with public sources checked on 2026-12-19. The recommended future SDK pins are VST3 3.8.1 and CLAP 1.2.11 at the full commits below. The VST3 pin is active only when `AMBER_BUILD_VST3=ON`; its exact enabled submodule closure is recorded and enforced in [AS-19](19-vst3-adapter.md#sdk-identity-enabled-closure-and-licensing). No library pin enters the ordinary DSP build. Amber Signal's own code remains under its [MIT license](../LICENSE). Keep applicable third-party license terms, notices and source obligations with each distribution. A dependency's public repository, including artwork and examples, does not by itself establish the rights for every file or binary.
 
 | Upstream and inspected identity | License and distribution implications |
 | --- | --- |

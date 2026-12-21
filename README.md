@@ -23,11 +23,11 @@ Agreement with a simulation establishes parity with that reference under its sta
 ```text
 Shared C++20 DSP engine
     ├── Standalone tests
-    ├── Future VST3 adapter
+    ├── Experimental offline VST3 adapter
     └── Future CLAP adapter
 ```
 
-The DSP core builds and tests independently of plugin frameworks and SDKs. Adapters will handle format-specific integration. The first plugin target is Windows VST3 for Cubase 15 Pro. CLAP is an approved future format. [Dependency and adapter policy](doc/07-dependencies.md#plugin-architecture)
+The DSP core builds and tests independently of plugin frameworks and SDKs. An opt-in VST3 adapter handles the experimental isolated-NV offline integration. The first plugin target is Windows VST3 for Cubase 15 Pro. CLAP is an approved future format. [Dependency and adapter policy](doc/07-dependencies.md#plugin-architecture)
 
 ## Current status
 
@@ -38,7 +38,7 @@ The DSP core builds and tests independently of plugin frameworks and SDKs. Adapt
 | Implemented fixtures | Portable mono/stereo processing, an isolated NV small-signal tangent and a full 18-node nonlinear research solver at 44.1, 48, 88.2 and 96 kHz. |
 | Planned | Production numerical and performance validation, TF10015 bench characterization, real-time DSP implementation, Windows VST3 integration and Cubase verification, then CLAP integration. |
 
-The standalone library processes electrical voltages at the isolated NV bench with timed gain events. The nonlinear fixture models conduction and stored charge using the exploratory AS-09 transistor substitute. The complete microphone path, hardware calibration and plugin adapters are planned.
+The standalone library processes electrical voltages at the isolated NV bench with timed gain events. The nonlinear fixture models conduction and stored charge using the exploratory AS-09 transistor substitute. The complete microphone path, hardware calibration and production adapters remain planned. An experimental isolated-NV VST3 is available only for explicit offline processing; ordinary live/prefetch calls return dry audio. [AS-19 scope and build instructions](doc/19-vst3-adapter.md)
 
 ## Build and test
 
@@ -51,6 +51,8 @@ ctest --preset debug
 ```
 
 Use the `release` preset for a Release build. The development guide covers tool installation, compiler selection and alternate build directories. [Development environment](doc/06-development-environment.md)
+
+The optional offline VST3 build requires a separately staged pinned Steinberg SDK and CMake ≥3.25; the commands above remain SDK-free. See [AS-19 reproduction](doc/19-vst3-adapter.md#reproduction).
 
 ## Documentation
 
@@ -66,6 +68,7 @@ Use the `release` preset for a Release build. The development guide covers tool 
 - [DSP architecture](doc/13-dsp-architecture.md) — proposed nodal solver, fixed-step evidence and portable processing contracts.
 - [Portable linear DSP](doc/14-linear-dsp.md) — processing API, fixed-step circuit fixture and measured gain and phase.
 - [Nonlinear NV amplifier](doc/15-nonlinear-amplifier.md) — implicit solver, bias and gain comparisons, clipping and recovery evidence.
+- [Experimental offline NV VST3](doc/19-vst3-adapter.md) — pinned SDK, voltage calibration, failure status, local tests and Windows/Cubase follow-up.
 - [Isolated NV performance baseline](doc/18-performance-baseline.md) — reproducible CPU, convergence and deadline measurements before host integration.
 
 [MIT license](LICENSE)
