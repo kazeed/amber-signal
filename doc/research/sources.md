@@ -11,7 +11,7 @@ This file records third-party engineering documents, historical photographs, and
 ## Source locations and handling
 
 - **Tracked catalogue:** `doc/research/sources.md` (this document).
-- **Local-only originals:** `doc/research/private/neve/` (ignored by Git).
+- **Local-only originals:** `doc/research/private/neve/`, `doc/research/prive/sowter` (ignored by Git)
 - **Former tracked locations (already moved by the owner):** `doc/diagrams/0283-allvers.pdf`, `doc/diagrams/0284_preamp_2x_EQ_amp_EX10284+doc.pdf`, and `doc/diagrams/Neve31102scan.pdf`. These paths are retained for provenance and broken-link searches only; they are **not current source locations**. The private destination and Git index state should be verified before committing.
 - **Collection date:** 2026-12-20 for the user's new download set, except `Neve1080 Manual.pdf`, whose file timestamp is 2019-03-27. File timestamps establish neither authorship nor original publication dates.
 - **Licensing:** Redistribution permission is **not verified** for any of the listed third-party originals. Public availability, inclusion in an institutional archive, and age do not by themselves establish a redistribution license. The MIT license of Amber Signal does not apply to external source documents.
@@ -51,6 +51,18 @@ P. 1 shows TF10015 and initial mic wiring; p. 2 contains output-side wiring;
 pp. 3 and 5 show sensitivity-switch sections; p. 4 includes the issue strip.
 **Public reference:** [GroupDIY discussion of the 31102 scans](https://groupdiy.com/threads/neve.44877/page-2).
 The scans' original uploader, exact public copy, and redistribution rights remain unverified.
+
+### Sowter 9145
+
+**Public Reference**: [Sowter 9145](https://www.sowter.co.uk/specs/9145.php)
+**Local sources:**
+
+- 9145-dimensions-drawing.jpg
+- 9145-hz-level-ohms-diagram.jpg
+- 9145-specs-table.png
+- 9145-wiring-diagram.jpg
+
+Keep private. Source belongs to SOWTER.
 
 ## 1. Primary circuit and service documents
 
